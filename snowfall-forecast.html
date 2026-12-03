@@ -55,6 +55,8 @@ button{font:inherit;font-weight:600;font-size:.9rem;border-radius:6px;padding:8p
 button.ghost{background:transparent;color:var(--accent)}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px}
+#sgType,#sgNbmVar{flex-wrap:wrap;border-radius:16px;max-width:100%}
+#sgType button,#sgNbmVar button{white-space:nowrap}
 .seg button{background:transparent;border:0;color:var(--muted);font-size:.8rem;padding:5px 12px;border-radius:999px}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .msg{font-size:.85rem;color:var(--muted);margin:6px 0 0} .msg.err{color:var(--bad)}
@@ -234,9 +236,7 @@ a{color:var(--accent)}
         <button class="ghost" type="button" id="sgWestLoad">Load high-res data</button>
       </span>
       <span id="sgNbmCtl" class="sg-group" hidden>
-        <label class="f" for="sgNbmVar">Map shows
-          <select id="sgNbmVar"><option value="nbm">NBM snowfall</option><option value="p1">Chance of 1"+</option><option value="p2">Chance of 2"+</option><option value="p3">Chance of 3"+</option></select>
-        </label>
+        <span class="seg" role="group" aria-label="NBM map shows" id="sgNbmVar"><button type="button" data-v="nbm">NBM snowfall</button><button type="button" data-v="p1">Chance of 1"+</button><button type="button" data-v="p2">Chance of 2"+</button><button type="button" data-v="p3">Chance of 3"+</button></span>
         <button class="ghost" type="button" id="sgNbmLoad">Load high-res data</button>
       </span>
       <span id="sgBlendCtl" class="sg-group" hidden>
@@ -810,8 +810,8 @@ $("surface").addEventListener("change",()=>{S.surface=$("surface").value;store.s
 $("adj").addEventListener("input",()=>{S.adj=+$("adj").value;$("adjOut").textContent=(S.adj>0?"+":"")+S.adj+"°F";update()});
 $("share").addEventListener("input",()=>{S.share=+$("share").value/100;$("shareOut").textContent=$("share").value+"%";store.set("sf_share",S.share);update()});
 $("resetW").addEventListener("click",()=>{S.enabled={};S.weights={};S.share=0.6;store.set("sf_on",{});store.set("sf_w",{});store.set("sf_share",0.6);renderModels();update()});
-document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{S.basis=b.dataset.basis;store.set("sf_basis",S.basis);syncSeg();if(S.R){renderCum();renderPlume();renderDaily();renderBreakdown()}}));
-function syncSeg(){document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.basis===S.basis))}
+document.querySelectorAll(".seg button[data-basis]").forEach(b=>b.addEventListener("click",()=>{S.basis=b.dataset.basis;store.set("sf_basis",S.basis);syncSeg();if(S.R){renderCum();renderPlume();renderDaily();renderBreakdown()}}));
+function syncSeg(){document.querySelectorAll(".seg button[data-basis]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.basis===S.basis))}
 syncSeg();
 $("copyBtn").addEventListener("click",()=>{const t=$("sumText");const done=()=>{$("copyBtn").textContent="Copied";setTimeout(()=>$("copyBtn").textContent="Copy",1500)};
   try{navigator.clipboard.writeText(t.value).then(done,()=>{t.focus();t.select()})}catch(e){t.focus();t.select()}});
@@ -1299,7 +1299,7 @@ function renderSocial(){
   if(!$("sgTV")||!$("sgTV").getContext||!S.R)return;
   document.querySelectorAll("#sgType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===SG.type));
   $("sgOddsCtl").hidden=SG.type!=="odds";$("sgMapCtl").hidden=SG.type!=="map";$("sgBlendCtl").hidden=SG.type!=="blend";$("sgCountLbl").hidden=SG.type==="blend"||SG.type==="west";
-  $("sgWestCtl").hidden=SG.type!=="west";$("sgNbmCtl").hidden=SG.type!=="nbm";$("sgAlertLbl").hidden=SG.type==="west";if(SG.type==="nbm")$("sgCountLbl").hidden=true;
+  $("sgWestCtl").hidden=SG.type!=="west";$("sgNbmCtl").hidden=SG.type!=="nbm";document.querySelectorAll("#sgNbmVar button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===(SG.nbmVar||"nbm")));$("sgAlertLbl").hidden=SG.type==="west";if(SG.type==="nbm")$("sgCountLbl").hidden=true;
   if(SG.type==="west"&&!WEST.tried&&S.source==="live")loadWest();if(SG.type==="nbm")nbmStart();
   if(SG.type==="west")$("sgWestLoad").disabled=WEST.loading;if(SG.type==="nbm")$("sgNbmLoad").disabled=WEST.loading;
   let C=null;
@@ -1345,7 +1345,7 @@ async function savePng(F){
   $("sgWestVar").value=SG.westVar;
   $("sgWestVar").addEventListener("change",()=>{SG.westVar=$("sgWestVar").value;saveSG();renderSocial()});
   $("sgWestLoad").addEventListener("click",loadWest);
-  $("sgNbmVar").value=SG.nbmVar||"nbm";$("sgNbmVar").addEventListener("change",()=>{SG.nbmVar=$("sgNbmVar").value;saveSG();renderSocial()});
+  document.querySelectorAll("#sgNbmVar button").forEach(b=>b.addEventListener("click",()=>{SG.nbmVar=b.dataset.v;saveSG();renderSocial()}));
   $("sgNbmLoad").addEventListener("click",loadWest);
   $("sgFill").addEventListener("change",()=>{SG.blendFill=$("sgFill").value;saveSG();renderSocial()});
   $("sgLevel").addEventListener("change",()=>{SG.blendLevel=$("sgLevel").value;saveSG();renderSocial()});
@@ -1667,6 +1667,13 @@ function drawNbmMap(c,x,y,w,h,F,C){
       c.fillStyle=hi?WI.navy:"#ffffff";c.fillRect(vxx,vy,vw,vh);c.lineWidth=hi?3:2;c.strokeStyle=hi?WI.hb:WI.navy;c.strokeRect(vxx,vy,vw,vh);
       c.fillStyle=hi?"#ffffff":WI.navy;wf(c,800,valP);c.textAlign="center";c.textBaseline="middle";c.fillText(val,vxx+vw/2,vy+vh/2+1);c.textAlign="left";
       break}});
+  /* nothing to color: say so on the map instead of leaving it bare */
+  if(!(C.max>=C.scale.levels[0])){const msg=C.isProb?"Under a 10% chance anywhere in CT":"No snow in the NBM forecast for these days",
+    sub=C.isProb?"for these days in the latest NBM run":"Pick other days, or check back after the next run";
+    const px=Math.round(Math.min(46,w*0.045));fnt(c,800,px);const bw=Math.min(w-40,c.measureText(msg).width+80),bh=px*3.4,bx=x+(w-bw)/2,by=y+h*0.42-bh/2;
+    c.fillStyle="rgba(11,31,58,0.88)";c.fillRect(bx,by,bw,bh);c.strokeStyle=WI.hb;c.lineWidth=3;c.strokeRect(bx,by,bw,bh);
+    c.fillStyle="#ffffff";c.textAlign="center";c.textBaseline="middle";c.fillText(msg,x+w/2,by+bh*0.38);
+    fnt(c,600,Math.round(px*0.6));c.fillStyle="rgba(255,255,255,0.85)";c.fillText(sub,x+w/2,by+bh*0.72);c.textAlign="left"}
 }
 function nbmStrip(c,x,y,w,h,text){c.fillStyle="#ffffff";c.fillRect(x,y,w,h);fnt(c,800,Math.round(h*0.5));const tw=trackedW(c,text,Math.round(h*0.5),0.16);
   c.fillStyle=WI.navy;c.textBaseline="middle";c.textAlign="left";tracked(c,text,x+(w-tw)/2,y+h/2+1,Math.round(h*0.5),0.16)}
