@@ -982,7 +982,7 @@ function computeBlend(){
   REG.blend={mean,nbm,P,hasNbm,nDet,nEns,ensOk:node.size>0,cityBlend,cityNbm};
 }
 /* Station wordmark in the graphic headers. Change these two words to rebrand every graphic. */
-const BRAND={name:"HARTFORD",tag:"WEATHER"};
+const BRAND={name:"CONNECTICUT",tag:"WEATHER"};
 /* ---------- graphics — snow odds, snow map, boom or bust — at 16:9, 4:5, 9:16 ---------- */
 const WI={navy:"#022e67",white:"#ffffff",hb:"#59c8ff",hbl:"#99ddff",red:"#d71b32",gray:"#a3bcc6",sblue:"#285da3",yellow:"#ffd633",coral:"#ff6b6b"};
 const WIFONT='"Proxima Nova","Montserrat","Helvetica Neue",Arial,sans-serif';
@@ -1095,8 +1095,8 @@ function header(c,F,title){
   const bw=brandMark(c,M,y+H/2,88,true);
   if(SG.alert){fnt(c,800,46);const t="WEATHER ALERT",tw=trackedW(c,t,46,0.08)+64,bx=Math.max(M+bw+32,F.W/2-tw/2);c.fillStyle=WI.red;c.fillRect(bx,y+22,tw,H-44);
     c.fillStyle=WI.white;c.textBaseline="middle";c.textAlign="left";tracked(c,t,bx+32,y+H/2+2,46,0.08);return y+H}
-  fnt(c,700,46);c.fillStyle=WI.navy;c.textBaseline="middle";c.textAlign="left";const tw=c.measureText(title).width;
-  const left=M+bw+40,right=F.W-M-(F.W>1500?330:150);let cx=F.W/2-tw/2;if(cx<left)cx=Math.min(left,right-tw);
+  const left=M+bw+40,right=F.W-M-(F.W>1500?330:150);let tp=46;fnt(c,700,tp);while(c.measureText(title).width>right-left&&tp>30){tp-=2;fnt(c,700,tp)}
+  c.fillStyle=WI.navy;c.textBaseline="middle";c.textAlign="left";const tw=c.measureText(title).width;let cx=F.W/2-tw/2;if(cx<left)cx=Math.min(left,right-tw);
   c.fillText(title,cx,y+H/2+2);return y+H;
 }
 function eyebrow(c,x,y,text){fnt(c,800,26);c.fillStyle=WI.white;c.textBaseline="top";c.textAlign="left";tracked(c,text,x,y,26,0.18);return 26}
