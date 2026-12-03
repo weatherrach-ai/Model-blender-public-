@@ -1311,6 +1311,16 @@ function renderSocial(){
 }
 async function savePng(F){
   const msg=$("sgMsg");msg.className="msg";const cv=$(F.id);
+  /* phones and tablets: open the share sheet (Save Image puts it in Photos). Built synchronously so the tap still counts as the user's gesture. */
+  if(matchMedia("(pointer: coarse)").matches&&navigator.canShare){
+    const d=new Date(),stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+    const place=SG.type==="odds"?cityName().toLowerCase().replace(/[^a-z0-9]+/g,"-"):SG.type==="west"?"ct-close-up":"connecticut";
+    const fname=`snow-${SG.type}-${place}-${F.tag}-${stamp}.png`;
+    const bin=atob(cv.toDataURL("image/png").split(",")[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const file=new File([u8],fname,{type:"image/png"});
+    if(navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file]});msg.textContent="Shared. Choose Save Image to put it in Photos.";return}
+      catch(e){if(e&&e.name==="AbortError"){msg.textContent="Save cancelled.";return}}}}
   const blob=await new Promise(r=>cv.toBlob(r,"image/png"));if(!blob){msg.className="msg err";msg.textContent="Couldn't render the image.";return}
   const d=new Date(),stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
   const place=SG.type==="odds"?cityName().toLowerCase().replace(/[^a-z0-9]+/g,"-"):SG.type==="west"?"ct-close-up":"connecticut";
