@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hartford Ensemble Blender</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Same console look as the Model Blender: controls, daily table, big chart with tabs, probability + storm-total panels. */
+:root{
+  --bg:#f3f5f8; --panel:#ffffff; --line:#d9dfe7; --fg:#15202e; --muted:#5b6776;
+  --accent:#0f6bd6; --accent-soft:#dbe9fb; --band:rgba(15,107,214,.13); --band2:rgba(15,107,214,.26);
+  --good:#1d7f4e; --warn:#a96a00; --bad:#b4342c;
+  --display:"Archivo",system-ui,sans-serif; --body:"Archivo",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --wx-clear:#f3e3a0; --wx-partly:#dde3ea; --wx-overcast:#aab5c3; --wx-fog:#c9b6e4; --wx-drizzle:#a3d9ae; --wx-rain:#2e9d58; --wx-ice:#e0559c; --wx-snow:#3d7bd9; --wx-thunder:#c2410c;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e141c; --panel:#151d28; --line:#273344; --fg:#e6ecf3; --muted:#93a1b3;
+  --accent:#5aa2ff; --accent-soft:#1c3150; --band:rgba(90,162,255,.15); --band2:rgba(90,162,255,.3);
+  --good:#4cc38a; --warn:#e0a83a; --bad:#ef6b62;
+  --wx-clear:#6b5d23; --wx-partly:#2e3846; --wx-overcast:#4a5668; --wx-fog:#5e4a7a; --wx-drizzle:#3f7a4c; --wx-rain:#3fbf6f; --wx-ice:#ff6fb5; --wx-snow:#6ea3ff; --wx-thunder:#ff8a4c;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e141c; --panel:#151d28; --line:#273344; --fg:#e6ecf3; --muted:#93a1b3;
+  --accent:#5aa2ff; --accent-soft:#1c3150; --band:rgba(90,162,255,.15); --band2:rgba(90,162,255,.3);
+  --good:#4cc38a; --warn:#e0a83a; --bad:#ef6b62;
+  --wx-clear:#6b5d23; --wx-partly:#2e3846; --wx-overcast:#4a5668; --wx-fog:#5e4a7a; --wx-drizzle:#3f7a4c; --wx-rain:#3fbf6f; --wx-ice:#ff6fb5; --wx-snow:#6ea3ff; --wx-thunder:#ff8a4c;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-family:var(--display);font-stretch:78%;font-weight:800;font-size:2.1rem;letter-spacing:-.01em;margin:0;line-height:1;text-wrap:balance}
+h1 small{display:block;font-size:.8rem;font-stretch:100%;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+h2{font-family:var(--display);font-stretch:85%;font-size:1.05rem;font-weight:700;margin:0;letter-spacing:.02em}
+.sub{color:var(--muted);font-size:.85rem}
+.pill{font-family:var(--mono);font-size:.75rem;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.live{color:var(--good);border-color:var(--good)} .pill.sample{color:var(--warn);border-color:var(--warn)} .pill.paste{color:var(--accent);border-color:var(--accent)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label.f{display:grid;gap:4px;font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+label.chk{display:flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;color:var(--muted);cursor:pointer}
+label.chk input{accent-color:var(--accent);margin:0}
+select,input[type=number],textarea{font:inherit;font-size:.9rem;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+input[type=number]{width:7.5em;font-family:var(--mono)}
+input[type=password]{font:inherit;font-size:.9rem;font-family:var(--mono);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:12em}
+button{font:inherit;font-weight:600;font-size:.9rem;border-radius:6px;padding:8px 14px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.models{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.bulk{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.bulk button{padding:5px 10px;font-size:.8rem}
+.model{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.model.off{opacity:.45}
+.model input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.model .nm{font-weight:600;font-size:.88rem;display:flex;align-items:center;gap:6px;min-width:0}
+.model .mem{grid-column:2/-1;font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.sw{width:14px;height:3px;border-radius:2px;flex:none;display:inline-block}
+.model .w{font-family:var(--mono);font-size:.78rem;color:var(--muted);min-width:2.6em;text-align:right}
+.model input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:0}
+.tablewrap{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+td.num{font-family:var(--mono);font-size:.88rem}
+td .rng{display:block;font-size:.72rem;color:var(--muted)}
+td .hi{color:var(--bad);font-weight:500} td .lo{color:var(--accent);font-weight:500}
+td.p{font-family:var(--mono);font-size:.84rem}
+.conf{font-family:var(--mono);font-size:.72rem;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
+.conf.h{color:var(--good)} .conf.m{color:var(--warn)} .conf.l{color:var(--bad)}
+.daily-table{min-width:1040px} .storm-table{min-width:900px}
+tr.blend td{font-weight:700;border-top:2px solid var(--fg)}
+tr.dim td{color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tab{font:inherit;font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.chartbox{position:relative;height:440px;margin-top:12px}
+.chartbox.sm{height:340px}
+@media (max-width:600px){.chartbox{height:320px}.chartbox.sm{height:280px} h1{font-size:1.7rem}}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:.78rem;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.msg{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+.msg.err{color:var(--bad)}
+details summary{cursor:pointer;font-weight:700;font-family:var(--display);font-stretch:85%}
+details .grid{display:grid;gap:10px;margin-top:12px}
+textarea{width:100%;min-height:120px;font-family:var(--mono);font-size:.78rem}
+.urlbox{font-family:var(--mono);font-size:.75rem;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;color:var(--muted)}
+a{color:var(--accent)}
+.banner{border:1px dashed var(--warn);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:.85rem}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><small>Hartford · Open-Meteo Ensembles</small>Ensemble Blender</h1>
+      <div class="sub" id="locline">Hartford, CT · hourly, °F / in / mph · America/New_York</div>
+    </div>
+    <span class="pill sample" id="status">Sample data</span>
+  </header>
+
+  <div class="banner" id="sampleBanner">Loading the latest ensembles… The numbers below are made-up sample data until the live forecast arrives.</div>
+
+  <section class="panel">
+    <div class="controls">
+      <label class="f" for="loc">Location <select id="loc"></select></label>
+      <label class="f" for="lat">Lat <input type="number" id="lat" step="0.0001" value="41.7658"></label>
+      <label class="f" for="lon">Lon <input type="number" id="lon" step="0.0001" value="-72.6734"></label>
+      <label class="f" for="days">Days
+        <select id="days"><option>3</option><option>5</option><option>7</option><option selected>10</option><option>14</option><option>16</option><option>35</option></select>
+      </label>
+      <label class="f" for="apikey">API key <input type="password" id="apikey" autocomplete="off" spellcheck="false" placeholder="Your Open-Meteo key"></label>
+      <button id="fetchBtn" type="button">Fetch ensembles</button>
+    </div>
+    <p class="msg" id="fetchMsg"></p>
+    <div class="bulk">
+      <button class="ghost" type="button" id="allOn">Check all</button><button class="ghost" type="button" id="defaults">Reset to defaults</button><button class="ghost" type="button" id="allOff">Uncheck all</button>
+      <label class="f" for="mode" style="margin-left:auto">Weighting
+        <select id="mode"><option value="system">Each ensemble counts by its weight</option><option value="member">Every member counts by its weight</option></select>
+      </label>
+    </div>
+    <div class="models" id="models"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Daily ensemble blend</h2>
+    <div class="sub">Weighted mean of every member in the checked ensembles, with the 10th–90th percentile range underneath. Chances are the weighted share of members reaching each amount. Confidence comes from the 10–90% spread in the high.</div>
+    <div class="tablewrap"><table id="daily" class="daily-table"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2 id="chartTitle">Temperature</h2>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="showMembers" checked> Members</label>
+      <label class="chk"><input type="checkbox" id="showMeans"> Ensemble means</label>
+      <label class="chk"><input type="checkbox" id="showBands" checked> 10–90% / 25–75% bands</label>
+    </div>
+    <div class="chartbox" id="chartbox"><canvas id="chart" aria-label="Ensemble plume chart"></canvas></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Chance of reaching a threshold</h2>
+    <div class="sub">Share of members at or past the threshold at each hour. Thin lines are each ensemble on its own; the thick line is the weighted blend.</div>
+    <div class="controls" style="margin-top:12px">
+      <label class="f" for="exVar">Variable <select id="exVar"></select></label>
+      <label class="f" for="exThr">Threshold <input type="number" id="exThr" step="0.1"></label>
+    </div>
+    <div class="chartbox sm"><canvas id="exChart" aria-label="Exceedance probability chart"></canvas></div>
+    <div class="legend" id="exLegend"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Storm totals</h2>
+    <div class="sub">Precipitation and snowfall summed per member over the days you pick. Members that don't reach the end of the window (RRFS, for one) are left out of that window.</div>
+    <div class="controls" style="margin-top:12px">
+      <label class="f" for="stFrom">From <select id="stFrom"></select></label>
+      <label class="f" for="stTo">Through <select id="stTo"></select></label>
+    </div>
+    <div class="tablewrap"><table id="storm" class="storm-table"></table></div>
+  </section>
+
+  <section class="panel" id="pasteSection">
+    <details id="pastePanel">
+      <summary>Paste an Open-Meteo ensemble response</summary>
+      <div class="grid">
+        <div class="sub">Open the request below in a new tab, select all, copy, and paste it here. Any Open-Meteo ensemble response works, one model or many.</div>
+        <div class="urlbox" id="urlbox"></div>
+        <div><a id="urlLink" href="#" target="_blank" rel="noopener">Open the API request in a new tab</a></div>
+        <textarea id="pasteBox" placeholder='{"latitude":41.77,"hourly":{"time":[...],"temperature_2m_member01_ncep_gefs025":[...]}}'></textarea>
+        <div><button id="pasteBtn" type="button">Load pasted data</button></div>
+        <p class="msg" id="pasteMsg"></p>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+/* Optional: an Open-Meteo customer API key, e.g. const OPEN_METEO_KEY="abc123"; Anyone who views the page source can read it.
+   Left empty, the page shows a key box (kept in this browser only) and uses the free API when that is blank too. */
+const OPEN_METEO_KEY="";
+
+(function(){
+const BUILT_IN=!!OPEN_METEO_KEY&&!/PASTE-YOUR-KEY/.test(OPEN_METEO_KEY);
+const LOCS=[
+  ["Hartford, CT",41.7658,-72.6734],["Windsor Locks, CT",41.9293,-72.6273],["New Britain, CT",41.6612,-72.7795],
+  ["Waterbury, CT",41.5582,-73.0515],["Torrington, CT",41.8007,-73.1212],["Danbury, CT",41.3948,-73.4540],
+  ["Bridgeport, CT",41.1792,-73.1894],["New Haven, CT",41.3083,-72.9279],["New London, CT",41.3557,-72.0995],
+  ["Willimantic, CT",41.7106,-72.2081],["Springfield, MA",42.1015,-72.5898],["Custom",null,null]];
+/* Your ensemble list, in the order of your API link. on:false = starts unchecked:
+   GEFS seamless already stitches GEFS 0.25° and 0.5° together, so those two would double-count GEFS. */
+const MODEL_LIST=[
+  ["dwd_icon_seamless_eps","ICON EPS",1],
+  ["ncep_gefs_seamless","GEFS seamless",1],
+  ["ecmwf_ifs025_ensemble","ECMWF ENS",1.5],
+  ["ecmwf_aifs025_ensemble","ECMWF AIFS ENS",1.25],
+  ["ncep_rrfs_conus_ensemble","RRFS ENS",1],
+  ["ncep_aigefs025","AIGEFS",1],
+  ["ncep_gefs05","GEFS 0.5°",1,false],
+  ["ncep_gefs025","GEFS 0.25°",1,false],
+  ["google_weathernext2_ensemble","WeatherNext 2 ENS",1.25]];
+const MODELS={};MODEL_LIST.forEach(([id,name,w,on],i)=>MODELS[id]={name,w,on:on!==false,i});
+MODELS["default"]={name:"Ensemble",w:1,on:true,i:0};
+const CORE=MODEL_LIST.map(m=>m[0]);
+const HV=["temperature_2m","dew_point_2m","precipitation","rain","snowfall","snow_depth","weather_code","wind_speed_10m","wind_gusts_10m"];
+const DV=["temperature_2m_max","temperature_2m_min","wind_speed_10m_max","snowfall_sum","rain_sum","precipitation_hours","precipitation_sum","surface_pressure_mean"];
+const HVL=[...HV].sort((a,b)=>b.length-a.length),DVL=[...DV].sort((a,b)=>b.length-a.length);
+const TABS=[
+  {id:"temp",label:"Temperature",v:"temperature_2m",unit:"°F"},
+  {id:"dew",label:"Dew point",v:"dew_point_2m",unit:"°F"},
+  {id:"precip",label:"Precip (accum.)",v:"precipitation",unit:"in",accum:true},
+  {id:"rain",label:"Rain (accum.)",v:"rain",unit:"in",accum:true},
+  {id:"snow",label:"Snowfall (accum.)",v:"snowfall",unit:"in",accum:true},
+  {id:"depth",label:"Snow depth",v:"snow_depth",unit:"in"},
+  {id:"gust",label:"Wind gusts",v:"wind_gusts_10m",unit:"mph"},
+  {id:"wind",label:"Wind speed",v:"wind_speed_10m",unit:"mph"},
+  {id:"wx",label:"Weather type",v:"weather_code",special:"wx"}];
+const EXVARS={
+  snow:{label:"Snowfall total ≥ (in)",v:"snowfall",acc:true,def:1,ge:true,sfx:'"'},
+  precip:{label:"Precip total ≥ (in)",v:"precipitation",acc:true,def:0.5,ge:true,sfx:'"'},
+  depth:{label:"Snow depth ≥ (in)",v:"snow_depth",def:1,ge:true,sfx:'"'},
+  cold:{label:"Temperature ≤ (°F)",v:"temperature_2m",def:32,ge:false,sfx:"°"},
+  hot:{label:"Temperature ≥ (°F)",v:"temperature_2m",def:90,ge:true,sfx:"°"},
+  gust:{label:"Wind gust ≥ (mph)",v:"wind_gusts_10m",def:40,ge:true,sfx:" mph"},
+  wind:{label:"Wind speed ≥ (mph)",v:"wind_speed_10m",def:25,ge:true,sfx:" mph"}};
+const WXORD=["clear","partly","overcast","fog","drizzle","rain","ice","snow","thunder"];
+const WXNAME={clear:"Clear",partly:"Partly cloudy",overcast:"Overcast",fog:"Fog",drizzle:"Drizzle",rain:"Rain / showers",ice:"Freezing rain / drizzle",snow:"Snow",thunder:"Thunder"};
+const WXCAT=c=>c==null?null:c>=95?"thunder":((c>=71&&c<=77)||c===85||c===86)?"snow":(c===56||c===57||c===66||c===67)?"ice":((c>=61&&c<=65)||(c>=80&&c<=82))?"rain":(c>=51&&c<=55)?"drizzle":(c===45||c===48)?"fog":c===3?"overcast":(c===1||c===2)?"partly":"clear";
+
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let state={times:[],data:{},daily:{},dtimes:[],models:[],source:"sample",tab:"temp",
+  enabled:store.get("eb_enabled",{}),weights:store.get("eb_weights",{}),mode:store.get("eb_mode","system")};
+let chart=null,exChart=null,cache={};
+
+/* ---------- location + URL ---------- */
+LOCS.forEach(([n],i)=>{const o=document.createElement("option");o.value=i;o.textContent=n;$("loc").appendChild(o)});
+$("loc").addEventListener("change",()=>{const L=LOCS[$("loc").value];if(L[1]!=null){$("lat").value=L[1];$("lon").value=L[2]}updateUrl()});
+["lat","lon","days"].forEach(id=>$(id).addEventListener("input",()=>{if(id!=="days")$("loc").value=LOCS.length-1;updateUrl()}));
+function locName(){const L=LOCS[$("loc").value];return L[1]!=null?L[0]:`${(+$("lat").value).toFixed(3)}, ${(+$("lon").value).toFixed(3)}`}
+/* With your key the page calls the paid customer-ensemble-api host; without one, the free ensemble-api host.
+   The key is kept in this browser only and never written into the page. */
+const apiKey=()=>BUILT_IN?OPEN_METEO_KEY.trim():($("apikey").value||"").trim();
+if(BUILT_IN){$("apikey").closest("label").style.display="none"}
+else{$("apikey").value=store.get("eb_apikey",store.get("mb_apikey",""));
+  $("apikey").addEventListener("input",()=>{store.set("eb_apikey",apiKey());updateUrl()})}
+function buildUrl(models,dv,hv,mask){
+  const key=apiKey();
+  const p=new URLSearchParams({latitude:$("lat").value,longitude:$("lon").value,daily:(dv||DV).join(","),hourly:(hv||HV).join(","),models:models.join(","),
+    timezone:"America/New_York",forecast_days:$("days").value,wind_speed_unit:"mph",precipitation_unit:"inch",temperature_unit:"fahrenheit"});
+  if(key)p.set("apikey",mask?"KEYMASK":key);
+  return `https://${key?"customer-ensemble-api":"ensemble-api"}.open-meteo.com/v1/ensemble?`+p.toString().replace(/%2C/g,",").replace("KEYMASK","••••••");
+}
+function updateUrl(){$("urlbox").textContent=buildUrl(CORE,null,null,true);$("urlLink").href=BUILT_IN?"#":buildUrl(CORE);$("urlLink").parentElement.hidden=BUILT_IN}
+updateUrl();
+
+/* ---------- parsing ---------- */
+function conv(v,u,arr){
+  const map=f=>arr.map(x=>x==null?null:f(x));
+  if(v==="snow_depth")return u==="ft"?map(x=>x*12):(u==="m"||!u)?map(x=>x*39.3701):u==="cm"?map(x=>x/2.54):arr;
+  if((v==="snowfall"||v==="snowfall_sum")&&u==="cm")return map(x=>x/2.54);
+  if(/^(precipitation|rain)/.test(v)&&v!=="precipitation_hours"&&u==="mm")return map(x=>x/25.4);
+  if(/temperature|dew_point/.test(v)&&u.includes("°c"))return map(x=>x*9/5+32);
+  if(/wind/.test(v)&&u==="km/h")return map(x=>x*0.621371);
+  if(v==="surface_pressure_mean"&&u.includes("inhg"))return map(x=>x/0.02953);
+  return arr;
+}
+/* Ensemble keys look like temperature_2m_member07_ncep_gefs025 (member 0, the control, has no _memberNN). */
+function parseBlock(src,units,VL){
+  const out={};if(!src)return out;
+  for(const k of Object.keys(src)){
+    if(k==="time")continue;
+    const v=VL.find(x=>k===x||k.startsWith(x+"_"));if(!v)continue;
+    let rest=k.slice(v.length),mem=0,model="default",m;
+    if((m=rest.match(/^_member(\d+)(?:_(.+))?$/))){mem=+m[1];model=m[2]||"default"}
+    else if(rest){model=rest.slice(1);if((m=model.match(/^(.+)_member(\d+)$/))){model=m[1];mem=+m[2]}}
+    const arr=src[k];if(!Array.isArray(arr)||!arr.some(x=>x!=null))continue;
+    const slot=((out[model]=out[model]||{})[v]=out[model][v]||{});
+    slot[mem]=conv(v,((units||{})[k]||"").toLowerCase(),arr);
+  }
+  for(const m in out)for(const v in out[m]){const o=out[m][v];out[m][v]=Object.keys(o).map(Number).sort((a,b)=>a-b).map(i=>o[i])}
+  return out;
+}
+function parse(json){
+  if(json&&json.error)throw new Error(json.reason||"Open-Meteo returned an error.");
+  const h=json&&json.hourly;
+  if(!h||!Array.isArray(h.time))throw new Error("No hourly data found. Paste the full JSON response, starting with {.");
+  let times=h.time;
+  if((json.utc_offset_seconds||0)===0&&/^(GMT|UTC)$/i.test(json.timezone||"GMT")){
+    const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"});
+    times=h.time.map(t=>{const o={};fmt.formatToParts(new Date(t+"Z")).forEach(x=>o[x.type]=x.value);return `${o.year}-${o.month}-${o.day}T${o.hour}:00`});
+  }
+  const data=parseBlock(h,json.hourly_units,HVL);
+  const models=Object.keys(data);
+  if(!models.length)throw new Error("The response has no usable hourly values.");
+  const d=json.daily;
+  return {times,data,models,daily:d&&Array.isArray(d.time)?parseBlock(d,json.daily_units,DVL):{},dtimes:d&&d.time?d.time:[]};
+}
+
+/* ---------- fetch ---------- */
+async function fetchModels(){
+  $("fetchMsg").className="msg";$("fetchMsg").textContent="Fetching ensembles… (hundreds of members, give it a few seconds)";
+  try{
+    let list=CORE.slice(),dv=DV.slice(),hv=HV.slice(),json;const dropped=[];
+    const named=(arr,why)=>arr.filter(x=>new RegExp(`(^|[^a-z0-9_])${x}($|[^a-z0-9_])`).test(why));
+    for(let tries=0;tries<6;tries++){
+      const r=await fetch(buildUrl(list,dv,hv));json=await r.json();
+      if(!json.error)break;
+      const why=json.reason||"";
+      if(/api ?key/i.test(why))throw Object.assign(new Error(why),{apikey:true});
+      const bm=named(list,why),bd=named(dv,why),bh=named(hv,why);
+      if(!bm.length&&!bd.length&&!bh.length)throw Object.assign(new Error(why),{api:true});
+      list=list.filter(m=>!bm.includes(m));dv=dv.filter(x=>!bd.includes(x));hv=hv.filter(x=>!bh.includes(x));dropped.push(...bm.map(m=>meta(m).name),...bd,...bh);
+    }
+    if(json.error)throw Object.assign(new Error(json.reason||"Open-Meteo returned an error."),{api:true});
+    const p=parse(json);load(p,"live");
+    const none=list.filter(m=>!p.models.includes(m)).map(m=>meta(m).name);
+    const mem=p.models.reduce((a,m)=>a+nMem(m),0);
+    $("fetchMsg").textContent=`Updated ${new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} · ${p.models.length} ensembles, ${mem} members`+
+      (none.length?` · no data here: ${none.join(", ")}`:"")+(dropped.length?` · Open-Meteo didn't accept: ${dropped.join(", ")}`:"");
+  }catch(e){
+    $("fetchMsg").className="msg err";
+    $("fetchMsg").textContent=e.apikey?`Open-Meteo rejected the API key: ${e.message}`:e.api?`Open-Meteo returned an error: ${e.message}`:
+      "This page couldn't connect to Open-Meteo at all. That happens when the file is previewed inside an app (the Claude app, an email or file preview) that blocks outside connections. Download the file and open it in Chrome, Safari or Edge, or embed it on your Google Site. No API key is needed.";
+    $("pasteSection").hidden=false;if(!e.apikey&&!e.api)$("pastePanel").open=true;
+  }
+}
+$("pasteSection").hidden=BUILT_IN;
+$("fetchBtn").addEventListener("click",fetchModels);
+$("pasteBtn").addEventListener("click",()=>{
+  try{const p=parse(JSON.parse($("pasteBox").value));load(p,"paste");$("pasteMsg").className="msg";
+    $("pasteMsg").textContent=`Loaded ${p.models.length} ensemble${p.models.length>1?"s":""}, ${p.models.reduce((a,m)=>a+nMem(m),0)} members, ${p.times.length} hours.`}
+  catch(e){$("pasteMsg").className="msg err";$("pasteMsg").textContent=e instanceof SyntaxError?"That isn't valid JSON. Copy the whole response, including the first { and last }.":e.message}
+});
+const bulk=f=>{state.models.forEach(f);store.set("eb_enabled",state.enabled);store.set("eb_weights",state.weights);renderModels();render()};
+$("allOn").addEventListener("click",()=>bulk(m=>state.enabled[m]=true));
+$("allOff").addEventListener("click",()=>bulk(m=>state.enabled[m]=false));
+$("defaults").addEventListener("click",()=>bulk(m=>{delete state.enabled[m];delete state.weights[m]}));
+$("mode").value=state.mode;
+$("mode").addEventListener("change",()=>{state.mode=$("mode").value;store.set("eb_mode",state.mode);render()});
+["showMembers","showMeans","showBands"].forEach(id=>$(id).addEventListener("change",renderChart));
+
+function load(p,source){
+  Object.assign(state,{times:p.times,data:p.data,models:p.models,daily:p.daily||{},dtimes:p.dtimes||[],source});cache={};
+  const st=$("status");
+  st.className="pill "+(source==="live"?"live":source==="paste"?"paste":"sample");
+  st.textContent=source==="live"?"Live · Open-Meteo Ensemble":source==="paste"?"Pasted response":"Sample data";
+  $("sampleBanner").hidden=source!=="sample";
+  $("locline").textContent=(source==="sample"?"Hartford, CT":source==="live"?locName():"Pasted location")+" · hourly, °F / in / mph · America/New_York";
+  fillDays();renderModels();render();
+}
+
+/* ---------- models ---------- */
+const meta=m=>MODELS[m]||{name:m.replace(/_/g," "),w:1,on:true,i:state.models.indexOf(m)+20};
+const isOn=m=>state.enabled[m]!=null?state.enabled[m]:meta(m).on;
+const weightOf=m=>state.weights[m]!=null?state.weights[m]:meta(m).w;
+const nMem=m=>Math.max(0,...Object.values(state.data[m]||{}).map(a=>a.length));
+const isDark=()=>{const t=document.documentElement.getAttribute("data-theme");if(t)return t==="dark";try{return matchMedia("(prefers-color-scheme: dark)").matches}catch(e){return false}};
+/* Fixed, well-separated hues for the nine ensembles in your link; anything else gets a generated one. */
+const HUES=[210,352,140,272,28,72,318,8,178];
+const hue=m=>{const i=meta(m).i;return MODELS[m]&&i<HUES.length?HUES[i]:Math.round((i*137.508+205)%360)};
+const colorOf=(m,a=1)=>`hsl(${hue(m)} ${isDark()?68:60}% ${isDark()?66:41}% / ${a})`;
+function renderModels(){
+  const box=$("models");box.innerHTML="";
+  state.models.forEach(m=>{
+    const d=document.createElement("div");d.className="model"+(isOn(m)?"":" off");
+    const id="cb_"+m;
+    d.innerHTML=`<input type="checkbox" id="${id}" ${isOn(m)?"checked":""}><label class="nm" for="${id}"><span class="sw" style="background:${colorOf(m)}"></span>${meta(m).name}</label><span class="w">×${weightOf(m).toFixed(2)}</span>`+
+      `<span class="mem">${nMem(m)} members</span><input type="range" min="0" max="3" step="0.25" value="${weightOf(m)}" aria-label="${meta(m).name} weight">`;
+    d.querySelector("input[type=checkbox]").addEventListener("change",e=>{state.enabled[m]=e.target.checked;store.set("eb_enabled",state.enabled);d.classList.toggle("off",!e.target.checked);render()});
+    d.querySelector("input[type=range]").addEventListener("input",e=>{state.weights[m]=+e.target.value;store.set("eb_weights",state.weights);d.querySelector(".w").textContent="×"+(+e.target.value).toFixed(2);render()});
+    box.appendChild(d);
+  });
+}
+
+/* ---------- ensemble math ---------- */
+const active=v=>state.models.filter(m=>isOn(m)&&weightOf(m)>0&&state.data[m][v]);
+/* Per-member weight: in "system" mode an ensemble's weight is split across its members, so 51 ECMWF members don't swamp 31 GEFS. */
+const memW=(m,n)=>state.mode==="member"?weightOf(m):weightOf(m)/Math.max(1,n);
+function series(m,v,acc){
+  const arrs=state.data[m][v];if(!acc)return arrs;
+  const k=m+"|"+v;if(cache[k])return cache[k];
+  return cache[k]=arrs.map(a=>{let t=0;return a.map(x=>x==null?null:(t+=x))});
+}
+function wstats(pairs){
+  if(!pairs.length)return null;
+  pairs.sort((a,b)=>a[0]-b[0]);
+  let tot=0,s=0;for(const [x,w] of pairs){tot+=w;s+=x*w}
+  if(!tot)return null;
+  const q=p=>{let c=0;for(const [x,w] of pairs){c+=w;if(c>=p*tot-1e-9)return x}return pairs[pairs.length-1][0]};
+  return {mean:s/tot,p10:q(.1),p25:q(.25),p50:q(.5),p75:q(.75),p90:q(.9),min:pairs[0][0],max:pairs[pairs.length-1][0],tot,pairs};
+}
+const wprob=(st,pred)=>{if(!st)return null;let w=0;for(const [x,ww] of st.pairs)if(pred(x))w+=ww;return 100*w/st.tot};
+function hourPairs(ms,S,i){
+  const pairs=[];
+  ms.forEach((m,j)=>{const vals=[];for(const a of S[j]){const x=a[i];if(x!=null)vals.push(x)}if(!vals.length)return;const w=memW(m,vals.length);vals.forEach(x=>pairs.push([x,w]))});
+  return pairs;
+}
+function hourStats(v,acc){
+  const ms=active(v),S=ms.map(m=>series(m,v,acc));
+  return {models:ms,S,st:state.times.map((_,i)=>wstats(hourPairs(ms,S,i)))};
+}
+
+/* ---------- days ---------- */
+function dayKeys(){const ks=[];state.times.forEach((t,i)=>{const k=t.slice(0,10);if(!ks.length||ks[ks.length-1].k!==k)ks.push({k,i:[]});ks[ks.length-1].i.push(i)});return ks.filter(d=>d.i.length>=8)}
+const fmtDay=k=>new Date(k+"T12:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+function fillDays(){
+  const ks=dayKeys(),f=$("stFrom").value,t=$("stTo").value;
+  const opts=ks.map(d=>`<option value="${d.k}">${fmtDay(d.k)}</option>`).join("");
+  $("stFrom").innerHTML=opts;$("stTo").innerHTML=opts;
+  if(ks.some(d=>d.k===f))$("stFrom").value=f;
+  $("stTo").value=ks.some(d=>d.k===t)?t:(ks[Math.min(ks.length-1,6)]||{}).k||"";
+}
+["stFrom","stTo"].forEach(id=>$(id).addEventListener("change",renderStorm));
+
+/* Member values for one day: the API's own daily value when it has one, otherwise built from that member's hours. */
+function dayPairs(d,dv,hv,agg){
+  const j=state.dtimes.indexOf(d.k),pairs=[];
+  const ms=state.models.filter(m=>isOn(m)&&weightOf(m)>0);
+  for(const m of ms){
+    const D=dv&&j>=0&&state.daily[m]&&state.daily[m][dv],Hh=hv&&state.data[m][hv];
+    const n=Math.max(D?D.length:0,Hh?Hh.length:0),vals=[];
+    for(let k=0;k<n;k++){
+      let x=D&&D[k]?D[k][j]:null;
+      if(x==null&&Hh&&Hh[k]&&agg){const a=d.i.map(i=>Hh[k][i]).filter(y=>y!=null);if(a.length>=Math.min(20,d.i.length))x=agg(a)}
+      if(x!=null)vals.push(x);
+    }
+    if(!vals.length)continue;const w=memW(m,vals.length);vals.forEach(x=>pairs.push([x,w]));
+  }
+  return wstats(pairs);
+}
+const MAX=a=>Math.max(...a),MIN=a=>Math.min(...a),SUM=a=>a.reduce((s,x)=>s+x,0),HRS=a=>a.filter(x=>x>=0.01).length;
+function renderDaily(){
+  const f=(x,d=0,u="")=>x==null?"—":x.toFixed(d)+u;
+  const pc=x=>x==null?"—":Math.round(x)+"%";
+  const rows=dayKeys().map(d=>({k:d.k,
+    hi:dayPairs(d,"temperature_2m_max","temperature_2m",MAX),lo:dayPairs(d,"temperature_2m_min","temperature_2m",MIN),
+    pr:dayPairs(d,"precipitation_sum","precipitation",SUM),sn:dayPairs(d,"snowfall_sum","snowfall",SUM),
+    ph:dayPairs(d,"precipitation_hours","precipitation",HRS),wd:dayPairs(d,"wind_speed_10m_max","wind_speed_10m",MAX),
+    gu:dayPairs(d,null,"wind_gusts_10m",MAX),ps:dayPairs(d,"surface_pressure_mean",null,null)}));
+  const hasP=rows.some(r=>r.ps),hasG=rows.some(r=>r.gu);
+  const conf=r=>{if(!r.hi)return "—";const s=r.hi.p90-r.hi.p10;return `<span class="conf ${s<=4?"h":s<=8?"m":"l"}">${s<=4?"High":s<=8?"Med":"Low"} ${s.toFixed(0)}°</span>`};
+  const cell=(st,cls,d,u)=>st?`<span class="${cls||""}">${f(st.mean,d,u)}</span><span class="rng">${f(st.p10,d)}–${f(st.p90,d,u)}</span>`:"—";
+  $("daily").innerHTML=`<thead><tr><th>Day</th><th>High</th><th>Low</th><th>Precip</th><th>≥ 0.01"</th><th>≥ 0.25"</th><th>≥ 1"</th><th>Snow</th><th>Snow ≥ 1"</th><th>Precip hrs</th><th>Max wind</th>${hasG?"<th>Peak gust</th>":""}${hasP?"<th>Sfc pressure</th>":""}<th>Confidence</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr><td>${fmtDay(r.k)}</td><td class="num">${cell(r.hi,"hi",0,"°")}</td><td class="num">${cell(r.lo,"lo",0,"°")}</td>`+
+      `<td class="num">${cell(r.pr,"",2,'"')}</td><td class="p">${pc(wprob(r.pr,x=>x>=0.01))}</td><td class="p">${pc(wprob(r.pr,x=>x>=0.25))}</td><td class="p">${pc(wprob(r.pr,x=>x>=1))}</td>`+
+      `<td class="num">${r.sn&&r.sn.p90>=0.05?cell(r.sn,"",1,'"'):"—"}</td><td class="p">${r.sn&&r.sn.p90>=0.05?pc(wprob(r.sn,x=>x>=1)):"—"}</td>`+
+      `<td class="num">${f(r.ph&&r.ph.mean,0)}</td><td class="num">${f(r.wd&&r.wd.mean,0," mph")}</td>${hasG?`<td class="num">${f(r.gu&&r.gu.mean,0," mph")}</td>`:""}`+
+      `${hasP?`<td class="num">${f(r.ps&&r.ps.mean,0," mb")}</td>`:""}<td>${conf(r)}</td></tr>`).join("")+`</tbody>`;
+}
+
+/* ---------- chart helpers ---------- */
+const hrs=()=>state.times.map(t=>+t.slice(11,13));
+function labels(){return state.times.map(t=>{const d=new Date(t);const h=d.getHours();const hh=h===0?"12a":h<12?h+"a":h===12?"12p":(h-12)+"p";return d.toLocaleDateString("en-US",{weekday:"short"})+" "+hh})}
+function nowIndex(times){const now=new Date();let idx=-1;times.forEach((t,i)=>{if(new Date(t)<=now)idx=i});return idx}
+const nowLine={id:"nowLine",afterDatasetsDraw(c){const T=c.$times||state.times;const i=nowIndex(T);if(i<0||i>=T.length-1)return;const x=c.scales.x.getPixelForValue(i);const {top,bottom}=c.chartArea;const g=c.ctx;g.save();g.strokeStyle=css("--accent");g.setLineDash([4,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(x,top);g.lineTo(x,bottom);g.stroke();g.setLineDash([]);g.fillStyle=css("--accent");g.font="600 11px "+css("--mono");g.fillText("NOW",x+4,top+12);g.restore()}};
+function xAxis(H,L){
+  return {ticks:{color:css("--muted"),autoSkip:false,maxRotation:0,font:{family:css("--mono"),size:10},callback:function(v,i){
+      const days=Math.max(1,Math.round(H.length*(H[1]-H[0]===3?3:1)/24)),every=Math.max(1,Math.ceil(days*44/(this.chart.width||800)));
+      if(H[i]===0||(H[i]<H[i-1])){const di=H.slice(0,i).filter((h,k)=>h===0||(k>0&&h<H[k-1])).length;return di%every===0?L[i].split(" ")[0]:""}return ""}},
+    grid:{color:ctx=>(H[ctx.index]===0||(ctx.index>0&&H[ctx.index]<H[ctx.index-1]))?css("--line"):"transparent",drawTicks:false}};
+}
+
+/* ---------- main chart ---------- */
+TABS.forEach(t=>{const b=document.createElement("button");b.className="tab";b.type="button";b.role="tab";b.id="tab_"+t.id;b.textContent=t.label;b.setAttribute("aria-selected",t.id===state.tab);b.addEventListener("click",()=>{state.tab=t.id;document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x===b));renderChart()});$("tabs").appendChild(b)});
+function syncTabs(){
+  const has=v=>state.models.some(m=>state.data[m][v]);
+  TABS.forEach(t=>{$("tab_"+t.id).hidden=!has(t.v)});
+  const cur=TABS.find(t=>t.id===state.tab);
+  if(!cur||!has(cur.v)){state.tab="temp";document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x.id==="tab_temp"))}
+}
+function renderChart(){
+  syncTabs();
+  const tab=TABS.find(t=>t.id===state.tab);$("chartTitle").textContent=tab.label;
+  if(chart){chart.destroy();chart=null}
+  if(tab.special==="wx")return renderWx();
+  const acc=!!tab.accum,{models:ms,S,st}=hourStats(tab.v,acc),H=hrs(),L=labels(),muted=css("--muted");
+  const dec=tab.unit==="in"?2:0,sfx=tab.unit==="°F"?"°":tab.unit==="in"?'"':" "+tab.unit;
+  const g=k=>st.map(s=>s?s[k]:null),ds=[];
+  if($("showBands").checked&&ms.length){
+    ds.push({_k:"edge",data:g("p10"),borderWidth:0,pointRadius:0,fill:false,order:9});
+    ds.push({_k:"edge",data:g("p90"),borderWidth:0,pointRadius:0,fill:"-1",backgroundColor:css("--band"),order:9});
+    ds.push({_k:"edge",data:g("p25"),borderWidth:0,pointRadius:0,fill:false,order:8});
+    ds.push({_k:"edge",data:g("p75"),borderWidth:0,pointRadius:0,fill:"-1",backgroundColor:css("--band2"),order:8});
+  }
+  if($("showMembers").checked)ms.forEach((m,j)=>S[j].forEach((a,k)=>ds.push({_k:"mem",label:`${meta(m).name} ${k?"m"+k:"control"}`,data:a,borderColor:colorOf(m,.28),borderWidth:.8,pointRadius:0,tension:.2,order:6})));
+  if($("showMeans").checked)ms.forEach((m,j)=>{const mean=state.times.map((_,i)=>{let s=0,n=0;for(const a of S[j]){const x=a[i];if(x!=null){s+=x;n++}}return n?s/n:null});
+    ds.push({_k:"mm",label:meta(m).name+" mean",data:mean,borderColor:colorOf(m),borderWidth:2,pointRadius:0,tension:.25,order:3})});
+  ds.push({_k:"med",label:"Median",data:g("p50"),borderColor:css("--fg"),borderDash:[5,4],borderWidth:1.5,pointRadius:0,tension:.25,order:2});
+  ds.push({_k:"mean",label:"Blend mean",data:g("mean"),borderColor:css("--fg"),borderWidth:3.5,pointRadius:0,tension:.25,order:1});
+  const v=x=>x==null?"—":x.toFixed(dec)+sfx;
+  chart=new Chart($("chart"),{type:"line",data:{labels:L,datasets:ds},plugins:[nowLine],options:{
+    responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+    elements:{line:{spanGaps:true}},
+    plugins:{legend:{display:false},tooltip:{filter:it=>["mean","med","mm"].includes(it.dataset._k),
+      callbacks:{label:it=>`${it.dataset.label}: ${v(it.parsed.y)}`,
+        footer:its=>{const s=its.length&&st[its[0].dataIndex];if(!s)return "";return [`25–75%: ${v(s.p25)} – ${v(s.p75)}`,`10–90%: ${v(s.p10)} – ${v(s.p90)}`,`Range: ${v(s.min)} – ${v(s.max)}`]}}}},
+    scales:{x:xAxis(H,L),
+      y:{ticks:{color:muted,font:{family:css("--mono"),size:11},callback:x=>(+x).toFixed(dec&&Math.abs(x)<10?dec:0)+sfx},grid:{color:css("--line")},
+        beginAtZero:acc||["gust","wind","depth"].includes(tab.id),title:{display:true,text:acc?`Accumulated (${tab.unit})`:tab.unit,color:muted}}}}});
+  $("legend").innerHTML=ms.map(m=>`<span><i class="sw" style="background:${colorOf(m)}"></i>${meta(m).name} (${S[ms.indexOf(m)].length})</span>`).join("")+
+    `<span><i class="sw" style="background:var(--fg);height:4px"></i>Weighted blend mean</span><span><i class="sw" style="background:repeating-linear-gradient(90deg,var(--fg) 0 4px,transparent 4px 7px)"></i>Median</span>`+
+    ($("showBands").checked?`<span><i class="sw" style="background:var(--band2);height:10px"></i>25–75%</span><span><i class="sw" style="background:var(--band);height:10px"></i>10–90%</span>`:"");
+  if(!ms.length)$("legend").innerHTML="<span>None of the checked ensembles carry this variable.</span>";
+}
+/* Weather type: share of member weight in each category, 3-hour blocks, worst weather in the block per member. */
+function renderWx(){
+  const ms=active("weather_code"),n=state.times.length,step=3,cols=[];for(let i=0;i<n;i+=step)cols.push(i);
+  const L=labels(),sev=c=>WXORD.indexOf(c);
+  const share=cols.map(i=>{const t={};let tot=0;
+    ms.forEach(m=>{const cats=state.data[m].weather_code.map(a=>{let b=null;for(let k=i;k<Math.min(i+step,n);k++){const c=WXCAT(a[k]);if(c&&(b==null||sev(c)>sev(b)))b=c}return b}).filter(Boolean);
+      if(!cats.length)return;const w=memW(m,cats.length);cats.forEach(c=>{t[c]=(t[c]||0)+w;tot+=w})});
+    return {t,tot}});
+  const H=cols.map(i=>+state.times[i].slice(11,13)),BL=cols.map(i=>L[i]);
+  const ds=WXORD.map((c,k)=>({label:WXNAME[c],data:share.map(s=>s.tot?100*(s.t[c]||0)/s.tot:null),backgroundColor:css("--wx-"+c),borderColor:css("--wx-"+c),borderWidth:0,pointRadius:0,fill:k===0?"origin":"-1",stepped:"middle"}));
+  chart=new Chart($("chart"),{type:"line",data:{labels:BL,datasets:ds},plugins:[nowLine],options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+    plugins:{legend:{display:false},tooltip:{itemSort:(a,b)=>b.datasetIndex-a.datasetIndex,filter:it=>it.parsed.y>=1,callbacks:{label:it=>`${it.dataset.label}: ${Math.round(it.parsed.y)}%`}}},
+    scales:{x:xAxis(H,BL),y:{stacked:true,min:0,max:100,ticks:{color:css("--muted"),font:{family:css("--mono"),size:11},callback:x=>x+"%"},grid:{color:css("--line")},title:{display:true,text:"Share of members",color:css("--muted")}}}}});
+  chart.$times=cols.map(i=>state.times[i]);
+  $("legend").innerHTML=ms.length?WXORD.map(c=>`<span><i class="sw" style="background:var(--wx-${c});height:10px"></i>${WXNAME[c]}</span>`).join("")+`<span>3-hour blocks, worst weather per member, weighted.</span>`:"<span>None of the checked ensembles carry weather codes.</span>";
+}
+
+/* ---------- exceedance ---------- */
+Object.entries(EXVARS).forEach(([k,e])=>{const o=document.createElement("option");o.value=k;o.textContent=e.label;$("exVar").appendChild(o)});
+$("exVar").value=store.get("eb_exvar","snow");
+$("exThr").value=store.get("eb_exthr_"+$("exVar").value,EXVARS[$("exVar").value].def);
+$("exVar").addEventListener("change",()=>{store.set("eb_exvar",$("exVar").value);$("exThr").value=store.get("eb_exthr_"+$("exVar").value,EXVARS[$("exVar").value].def);renderEx()});
+$("exThr").addEventListener("input",()=>{store.set("eb_exthr_"+$("exVar").value,+$("exThr").value);renderEx()});
+function renderEx(){
+  const e=EXVARS[$("exVar").value],thr=+$("exThr").value,pred=x=>e.ge?x>=thr-1e-9:x<=thr+1e-9;
+  const ms=active(e.v),S=ms.map(m=>series(m,e.v,e.acc)),H=hrs(),L=labels();
+  const ds=ms.map((m,j)=>({label:meta(m).name,data:state.times.map((_,i)=>{let n=0,y=0;for(const a of S[j]){const x=a[i];if(x!=null){n++;if(pred(x))y++}}return n?100*y/n:null}),
+    borderColor:colorOf(m),borderWidth:1.25,pointRadius:0,tension:.2,order:2}));
+  const blendP=state.times.map((_,i)=>wprob(wstats(hourPairs(ms,S,i)),pred));
+  ds.push({label:"Blend",data:blendP,borderColor:css("--fg"),borderWidth:3.5,pointRadius:0,tension:.2,order:1,fill:"origin",backgroundColor:css("--band")});
+  if(exChart)exChart.destroy();
+  exChart=new Chart($("exChart"),{type:"line",data:{labels:L,datasets:ds},plugins:[nowLine],options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"index",intersect:false},
+    elements:{line:{spanGaps:true}},
+    plugins:{legend:{display:false},tooltip:{itemSort:(a,b)=>(b.parsed.y??-1)-(a.parsed.y??-1),callbacks:{label:it=>`${it.dataset.label}: ${it.parsed.y==null?"—":Math.round(it.parsed.y)+"%"}`}}},
+    scales:{x:xAxis(H,L),y:{min:0,max:100,ticks:{color:css("--muted"),font:{family:css("--mono"),size:11},callback:x=>x+"%"},grid:{color:css("--line")},
+      title:{display:true,text:`Chance ${e.ge?"≥":"≤"} ${thr}${e.sfx}`,color:css("--muted")}}}}});
+  const peak=Math.max(0,...blendP.filter(x=>x!=null));
+  $("exLegend").innerHTML=ms.map(m=>`<span><i class="sw" style="background:${colorOf(m)}"></i>${meta(m).name}</span>`).join("")+
+    `<span><i class="sw" style="background:var(--fg);height:4px"></i>Weighted blend · peak ${Math.round(peak)}%</span>`;
+}
+
+/* ---------- storm totals ---------- */
+function renderStorm(){
+  const ks=dayKeys(),a=ks.findIndex(d=>d.k===$("stFrom").value),b=ks.findIndex(d=>d.k===$("stTo").value);
+  if(a<0||b<0){$("storm").innerHTML="";return}
+  const lo=Math.min(a,b),hi=Math.max(a,b),idx=ks.slice(lo,hi+1).flatMap(d=>d.i);
+  const tot=(arr)=>{let s=0,n=0;for(const i of idx){const x=arr[i];if(x!=null){s+=x;n++}}return n>=idx.length*0.9?s:null};
+  const memTotals=(m,v)=>(state.data[m][v]||[]).map(tot).filter(x=>x!=null);
+  const f=(x,d)=>x==null?"—":x.toFixed(d)+'"';const pc=x=>x==null?"—":Math.round(x)+"%";
+  const row=(name,sw,pr,sn,n,cls)=>`<tr class="${cls||""}"><td>${sw}${name}</td><td class="num">${n||"—"}</td>`+
+    `<td class="num">${pr?f(pr.mean,2):"—"}<span class="rng">${pr?f(pr.p10,2)+" – "+f(pr.p90,2):""}</span></td><td class="p">${pc(wprob(pr,x=>x>=0.5))}</td><td class="p">${pc(wprob(pr,x=>x>=1))}</td>`+
+    `<td class="num">${sn?f(sn.mean,1):"—"}<span class="rng">${sn?f(sn.p10,1)+" – "+f(sn.p90,1):""}</span></td><td class="p">${pc(wprob(sn,x=>x>=1))}</td><td class="p">${pc(wprob(sn,x=>x>=3))}</td><td class="p">${pc(wprob(sn,x=>x>=6))}</td></tr>`;
+  const bp=[],bs=[];let rows="";
+  state.models.forEach(m=>{
+    const P=memTotals(m,"precipitation"),Sn=memTotals(m,"snowfall"),on=isOn(m)&&weightOf(m)>0;
+    if(on){P.forEach(x=>bp.push([x,memW(m,P.length)]));Sn.forEach(x=>bs.push([x,memW(m,Sn.length)]))}
+    rows+=row(meta(m).name+(on?"":" (off)"),`<span class="sw" style="background:${colorOf(m)};margin-right:8px"></span>`,wstats(P.map(x=>[x,1])),wstats(Sn.map(x=>[x,1])),Math.max(P.length,Sn.length)||(nMem(m)?"out of range":0),on?"":"dim");
+  });
+  $("storm").innerHTML=`<caption style="caption-side:top;text-align:left;padding-bottom:8px;color:var(--muted);font-size:.8rem">${fmtDay(ks[lo].k)} through ${fmtDay(ks[hi].k)} · mean, with 10–90% range underneath</caption>`+
+    `<thead><tr><th>Ensemble</th><th>Members</th><th>Precip</th><th>≥ 0.5"</th><th>≥ 1"</th><th>Snow</th><th>≥ 1"</th><th>≥ 3"</th><th>≥ 6"</th></tr></thead><tbody>`+rows+
+    row("Weighted blend","",wstats(bp),wstats(bs),bp.length,"blend")+`</tbody>`;
+}
+
+function render(){renderDaily();renderChart();renderEx();renderStorm()}
+const rerender=()=>{if(state.times.length){renderModels();render()}};
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",rerender)}catch(e){}
+new MutationObserver(rerender).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+/* ---------- sample data (clearly labelled, not a forecast) ---------- */
+function sample(){
+  const start=new Date();start.setHours(0,0,0,0);const n=10*24,times=[];const p=x=>String(x).padStart(2,"0");
+  for(let i=0;i<n;i++){const d=new Date(start.getTime()+i*3600e3);times.push(`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:00`)}
+  const cfg={dwd_icon_seamless_eps:[-0.6,-4,20],ncep_gefs_seamless:[1.2,6,20],ecmwf_ifs025_ensemble:[0,0,24],ecmwf_aifs025_ensemble:[-0.3,2,20],google_weathernext2_ensemble:[0.4,-1,20]};
+  let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647-.5};
+  const data={};
+  for(const m in cfg){const [bias,lag,N]=cfg[m];const V={};HV.forEach(v=>V[v]=[]);
+    for(let k=0;k<N;k++){
+      const mb=bias+rnd()*3,front=110+lag+rnd()*22,amt=0.5+rnd()+0.5,cold=14+rnd()*8;
+      const T=[],Dp=[],P=[],R=[],Sn=[],SD=[],W=[],G=[],WX=[];let depth=0;
+      for(let i=0;i<n;i++){const h=i%24,diur=-Math.cos((h-3)/24*2*Math.PI)*9;
+        const t=50+diur+mb-cold*(0.5+0.5*Math.tanh((i-front)/6))+rnd()*1.2;T.push(+t.toFixed(1));
+        const ev=Math.exp(-Math.pow((i-(front+5))/7,2));const pr=Math.max(0,ev*0.07*amt+rnd()*0.004);const pp=pr<0.003?0:+pr.toFixed(3);P.push(pp);
+        const snow=t<33.5?pp*10:0;Sn.push(+snow.toFixed(2));R.push(t<33.5?0:pp);depth=Math.max(0,depth+snow-(t>34?0.15:0.02));SD.push(+depth.toFixed(1));
+        Dp.push(+(t-4-(i>front?8:0)-Math.abs(diur)*.4).toFixed(1));
+        const w=6+ev*9+(i>front&&i<front+24?6:0)+rnd()*3;W.push(+w.toFixed(0));G.push(+(w*1.6+rnd()*4).toFixed(0));
+        WX.push(snow>0.3?75:snow>0.05?73:snow>0?71:pp>=0.1?63:pp>0.02?61:pp>0?51:ev>0.2?3:ev>0.05?2:i%37<8?1:0)}
+      V.temperature_2m.push(T);V.dew_point_2m.push(Dp);V.precipitation.push(P);V.rain.push(R);V.snowfall.push(Sn);V.snow_depth.push(SD);
+      V.wind_speed_10m.push(W);V.wind_gusts_10m.push(G);V.weather_code.push(WX)}
+    data[m]=V}
+  return {times,data,models:Object.keys(cfg),daily:{},dtimes:[]};
+}
+load(sample(),"sample");
+fetchModels();
+})();
+</script>
+</body>
+</html>

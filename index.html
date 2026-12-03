@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hartford Weather Tools</title>
+<meta name="apple-mobile-web-app-title" content="Hartford Wx">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--line:#d9dfe7;--fg:#15202e;--muted:#5b6776;--accent:#0f6bd6}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1520;--panel:#162131;--line:#26354a;--fg:#e8eef6;--muted:#9fb0c4;--accent:#5ba6ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 16px 40px}
+small{display:block;color:var(--muted);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+h1{margin:2px 0 6px;font-size:1.8rem}
+p.sub{margin:0 0 20px;color:var(--muted)}
+a.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 12px;color:inherit;text-decoration:none}
+a.card:active{border-color:var(--accent)}
+a.card b{display:block;font-size:1.1rem;color:var(--accent)}
+a.card span{color:var(--muted);font-size:.92rem}
+footer{color:var(--muted);font-size:.8rem;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <small>Hartford · Connecticut</small>
+  <h1>Weather Model Tools</h1>
+  <p class="sub">Forecast model blends, ensembles, snowfall odds and model scores for Hartford and Connecticut.</p>
+  <a class="card" href="snowfall-forecast.html"><b>Snowfall Forecast</b><span>Snow odds, how much sticks, timing, and broadcast and social graphics, including the CT close-up map.</span></a>
+  <a class="card" href="model-blender.html"><b>Model Blender</b><span>Weighted blend of 30+ forecast models, day by day and hour by hour.</span></a>
+  <a class="card" href="ensemble-blender.html"><b>Ensemble Blender</b><span>Ensemble members, spreads and the odds of reaching each amount.</span></a>
+  <a class="card" href="model-verification.html"><b>Model Verification</b><span>Which model has been closest lately at 11 Connecticut-area airports.</span></a>
+  <footer>Weather data by Open-Meteo.com (CC BY 4.0) and the National Weather Service.</footer>
+</div>
+</body>
+</html>

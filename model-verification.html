@@ -1,0 +1,436 @@
+<title>Hartford Model Verification</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: verification report — scope strip, four verdict tiles, leaderboard, by-location matrix, by-run chart, method notes. Same console look as the Model Blender. */
+:root{
+  --bg:#f3f5f8; --panel:#ffffff; --line:#d9dfe7; --fg:#15202e; --muted:#5b6776;
+  --accent:#0f6bd6; --accent-soft:#dbe9fb;
+  --good:#1d7f4e; --warn:#a96a00; --bad:#b4342c; --warm:#c2410c; --cool:#1d5fb8;
+  --display:"Archivo",system-ui,sans-serif; --body:"Archivo",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e141c; --panel:#151d28; --line:#273344; --fg:#e6ecf3; --muted:#93a1b3;
+  --accent:#5aa2ff; --accent-soft:#1c3150;
+  --good:#4cc38a; --warn:#e0a83a; --bad:#ef6b62; --warm:#ff9a62; --cool:#7fb2ff;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e141c; --panel:#151d28; --line:#273344; --fg:#e6ecf3; --muted:#93a1b3;
+  --accent:#5aa2ff; --accent-soft:#1c3150;
+  --good:#4cc38a; --warn:#e0a83a; --bad:#ef6b62; --warm:#ff9a62; --cool:#7fb2ff;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px}
+header{display:grid;gap:10px}
+h1{font-family:var(--display);font-stretch:78%;font-weight:800;font-size:2.1rem;letter-spacing:-.01em;margin:0;line-height:1;text-wrap:balance}
+h1 small{display:block;font-size:.8rem;font-stretch:100%;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+h2{font-family:var(--display);font-stretch:85%;font-size:1.1rem;font-weight:700;margin:0;letter-spacing:.01em;text-wrap:balance}
+.sub{color:var(--muted);font-size:.86rem;max-width:72ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--mono);font-size:.74rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--panel)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0;display:grid;gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:460px){.tiles{grid-template-columns:1fr}}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:4px;align-content:start;min-width:0}
+.tile .k{font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tile .w{font-family:var(--display);font-stretch:80%;font-weight:800;font-size:1.5rem;line-height:1.1;display:flex;align-items:center;gap:8px}
+.tile .n{font-family:var(--mono);font-size:.82rem;color:var(--fg)}
+.tile .r{font-size:.8rem;color:var(--muted)}
+.sw{width:12px;height:12px;border-radius:3px;flex:none;display:inline-block}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;vertical-align:bottom}
+th.grp{text-align:center;border-bottom:none;padding-bottom:0}
+th:first-child,td:first-child{text-align:left}
+td.num{font-family:var(--mono);font-size:.84rem}
+td.best{font-weight:600;box-shadow:inset 0 0 0 1.5px var(--good);border-radius:4px}
+td .rank{display:inline-block;width:1.6em;color:var(--muted);font-family:var(--mono);font-size:.78rem}
+td .mn{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.b-warm{color:var(--warm)} .b-cool{color:var(--cool)}
+.lead{min-width:700px}
+.matrix{min-width:820px}
+.matrix td.num{position:relative}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{font:inherit;font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chartbox{position:relative;height:340px}
+@media (max-width:600px){.chartbox{height:280px} h1{font-size:1.7rem}}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+ul.find{margin:0;padding-left:1.1em;display:grid;gap:8px;max-width:78ch}
+ul.find li::marker{color:var(--accent)}
+.note{font-size:.84rem;color:var(--muted);max-width:80ch;display:grid;gap:6px}
+.note p{margin:0}
+.na{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.upd{display:grid;justify-items:end;gap:4px}
+.stamp{font-family:var(--mono);font-size:.74rem;color:var(--muted)}
+button#updBtn{font:inherit;font-weight:600;font-size:.9rem;border-radius:6px;padding:8px 14px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button#updBtn:disabled{opacity:.6;cursor:progress}
+button#updBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msg{font-size:.86rem;color:var(--muted);margin:0;max-width:80ch}
+.msg.err{color:var(--bad)}
+@media (max-width:520px){.upd{justify-items:start}}
+</style>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1><small>Hartford · Connecticut</small>Model Verification</h1>
+      <div class="upd">
+        <button id="updBtn" type="button">Update scores</button>
+        <div class="stamp" id="stamp"></div>
+      </div>
+    </div>
+    <p class="msg" id="updMsg" hidden></p>
+    <div class="sub" id="scope"></div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <section class="tiles" id="tiles" aria-label="Lowest-error model by element"></section>
+
+  <section class="panel">
+    <h2>Leaderboard, all 11 sites</h2>
+    <div class="sub">Mean absolute error (MAE). Lower is better. Bias is forecast minus observed: <span class="b-warm">+ too warm / too high</span>, <span class="b-cool">− too cool / too low</span>. Best in each column is outlined. Sorted by hourly temperature error.</div>
+    <div class="tablewrap"><table class="lead" id="lead"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>By location</h2>
+    <div class="sub" id="locSub"></div>
+    <div class="tabs" role="tablist" id="locTabs"></div>
+    <div class="tablewrap"><table class="matrix" id="matrix"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>By model run</h2>
+    <div class="sub">MAE of each run across all sites and lead times. A model that is steady from run to run is easier to trust than one that wins on average but swings. The newest runs have fewer day-2 hours verified so far, so their errors run lower for every model. Compare models within a run, not one run against another.</div>
+    <div class="tabs" role="tablist" id="runTabs"></div>
+    <div class="chartbox" id="chartbox"><canvas id="runChart" aria-label="Error by model run"></canvas></div>
+    <div class="legend" id="runLegend"></div>
+  </section>
+
+  <section class="panel">
+    <h2>What stands out</h2>
+    <ul class="find" id="find"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>How this was scored</h2>
+    <div class="note" id="method"></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function(){
+/* ================= constants ================= */
+const BAKED={"meta":{"KBDL":{"name":"Windsor Locks (Bradley)","lat":41.93806,"lon":-72.6825,"elev_m":53},"KHFD":{"name":"Hartford (Brainard)","lat":41.735,"lon":-72.65167,"elev_m":4.9},"KMMK":{"name":"Meriden","lat":41.50972,"lon":-72.82778,"elev_m":31.1},"KOXC":{"name":"Waterbury-Oxford","lat":41.48333,"lon":-73.13333,"elev_m":221},"KDXR":{"name":"Danbury","lat":41.37167,"lon":-73.48444,"elev_m":139},"KBDR":{"name":"Bridgeport","lat":41.16421,"lon":-73.12663,"elev_m":0.9},"KHVN":{"name":"New Haven","lat":41.26389,"lon":-72.88722,"elev_m":4},"KGON":{"name":"Groton-New London","lat":41.3275,"lon":-72.04944,"elev_m":3},"KIJD":{"name":"Willimantic","lat":41.74194,"lon":-72.18361,"elev_m":75},"KBAF":{"name":"Westfield-Springfield","lat":42.15972,"lon":-72.71278,"elev_m":82},"KPVD":{"name":"Providence","lat":41.72233,"lon":-71.42772,"elev_m":16.5}},"runs":["2026-11-29T12:00","2026-11-30T00:00","2026-11-30T12:00","2026-12-01T00:00","2026-12-01T12:00","2026-12-02T00:00"],"obs_hours":{"KBDL":160,"KHFD":162,"KMMK":163,"KOXC":165,"KDXR":160,"KBDR":158,"KHVN":163,"KGON":166,"KIJD":164,"KBAF":160,"KPVD":161},"carry":{"T":["best_match","ecmwf_ifs","ecmwf_ifs025","ecmwf_aifs025_single","ncep_nbm_conus","ncep_hrrr_conus","ncep_aigfs025","ncep_hgefs025_ensemble_mean","ukmo_seamless"],"Td":["best_match","ecmwf_ifs","ecmwf_ifs025","ecmwf_aifs025_single","ncep_nbm_conus","ncep_hrrr_conus","ukmo_seamless"],"W":["best_match","ecmwf_ifs","ecmwf_ifs025","ecmwf_aifs025_single","ncep_nbm_conus","ncep_hrrr_conus","ncep_aigfs025","ncep_hgefs025_ensemble_mean","ukmo_seamless"]},"v":{"T":{"cases":1380,"overall":{"best_match":{"n":1380,"mae":3.51,"bias":-2.9,"rmse":4.04},"ecmwf_ifs":{"n":1380,"mae":2.11,"bias":-1,"rmse":2.55},"ecmwf_ifs025":{"n":1380,"mae":2.09,"bias":-1.2,"rmse":2.53},"ecmwf_aifs025_single":{"n":1380,"mae":1.54,"bias":0.17,"rmse":2.1},"ncep_nbm_conus":{"n":1380,"mae":2.58,"bias":-1.31,"rmse":3.19},"ncep_hrrr_conus":{"n":1380,"mae":3.51,"bias":-2.9,"rmse":4.04},"ncep_aigfs025":{"n":1380,"mae":2.41,"bias":-1.44,"rmse":2.81},"ncep_hgefs025_ensemble_mean":{"n":1380,"mae":2.49,"bias":-1.61,"rmse":2.91},"ukmo_seamless":{"n":1380,"mae":2.13,"bias":-0.33,"rmse":2.71}},"day1":{"best_match":{"n":614,"mae":3.4,"bias":-2.93,"rmse":3.96},"ecmwf_ifs":{"n":614,"mae":2.02,"bias":-0.6,"rmse":2.51},"ecmwf_ifs025":{"n":614,"mae":1.99,"bias":-0.9,"rmse":2.48},"ecmwf_aifs025_single":{"n":614,"mae":1.66,"bias":0.43,"rmse":2.36},"ncep_nbm_conus":{"n":614,"mae":2.44,"bias":-0.81,"rmse":3.09},"ncep_hrrr_conus":{"n":614,"mae":3.4,"bias":-2.93,"rmse":3.96},"ncep_aigfs025":{"n":614,"mae":2.52,"bias":-1.28,"rmse":2.98},"ncep_hgefs025_ensemble_mean":{"n":614,"mae":2.47,"bias":-1.34,"rmse":2.94},"ukmo_seamless":{"n":614,"mae":2.02,"bias":-0.42,"rmse":2.61}},"day2":{"best_match":{"n":766,"mae":3.6,"bias":-2.87,"rmse":4.11},"ecmwf_ifs":{"n":766,"mae":2.18,"bias":-1.31,"rmse":2.58},"ecmwf_ifs025":{"n":766,"mae":2.17,"bias":-1.45,"rmse":2.56},"ecmwf_aifs025_single":{"n":766,"mae":1.44,"bias":-0.03,"rmse":1.86},"ncep_nbm_conus":{"n":766,"mae":2.69,"bias":-1.72,"rmse":3.27},"ncep_hrrr_conus":{"n":766,"mae":3.6,"bias":-2.87,"rmse":4.11},"ncep_aigfs025":{"n":766,"mae":2.31,"bias":-1.56,"rmse":2.68},"ncep_hgefs025_ensemble_mean":{"n":766,"mae":2.5,"bias":-1.82,"rmse":2.89},"ukmo_seamless":{"n":766,"mae":2.22,"bias":-0.26,"rmse":2.79}},"station":{"KBDL":{"best_match":{"n":124,"mae":3.37,"bias":-2.86,"rmse":3.83},"ecmwf_ifs":{"n":124,"mae":2.06,"bias":-1.17,"rmse":2.4},"ecmwf_ifs025":{"n":124,"mae":2.06,"bias":-1.35,"rmse":2.43},"ecmwf_aifs025_single":{"n":124,"mae":1.39,"bias":0.06,"rmse":1.79},"ncep_nbm_conus":{"n":124,"mae":2.87,"bias":-1.99,"rmse":3.52},"ncep_hrrr_conus":{"n":124,"mae":3.37,"bias":-2.86,"rmse":3.83},"ncep_aigfs025":{"n":124,"mae":2.5,"bias":-1.42,"rmse":2.75},"ncep_hgefs025_ensemble_mean":{"n":124,"mae":2.74,"bias":-2.01,"rmse":3.05},"ukmo_seamless":{"n":124,"mae":1.81,"bias":0.26,"rmse":2.46}},"KHFD":{"best_match":{"n":127,"mae":4.22,"bias":-4.07,"rmse":4.86},"ecmwf_ifs":{"n":127,"mae":2.62,"bias":-2.24,"rmse":3.01},"ecmwf_ifs025":{"n":127,"mae":2.48,"bias":-2.25,"rmse":2.96},"ecmwf_aifs025_single":{"n":127,"mae":1.62,"bias":-1.08,"rmse":2.06},"ncep_nbm_conus":{"n":127,"mae":3.35,"bias":-2.63,"rmse":4.15},"ncep_hrrr_conus":{"n":127,"mae":4.22,"bias":-4.07,"rmse":4.86},"ncep_aigfs025":{"n":127,"mae":2.48,"bias":-2.09,"rmse":2.84},"ncep_hgefs025_ensemble_mean":{"n":127,"mae":3.15,"bias":-3,"rmse":3.55},"ukmo_seamless":{"n":127,"mae":1.48,"bias":-0.56,"rmse":1.91}},"KMMK":{"best_match":{"n":127,"mae":3.08,"bias":-2.54,"rmse":3.69},"ecmwf_ifs":{"n":127,"mae":2.26,"bias":-1.48,"rmse":2.72},"ecmwf_ifs025":{"n":127,"mae":1.91,"bias":-0.66,"rmse":2.44},"ecmwf_aifs025_single":{"n":127,"mae":1.53,"bias":0.61,"rmse":2.19},"ncep_nbm_conus":{"n":127,"mae":2.19,"bias":-0.41,"rmse":2.69},"ncep_hrrr_conus":{"n":127,"mae":3.08,"bias":-2.54,"rmse":3.69},"ncep_aigfs025":{"n":127,"mae":2.09,"bias":-0.97,"rmse":2.54},"ncep_hgefs025_ensemble_mean":{"n":127,"mae":2.04,"bias":-0.85,"rmse":2.52},"ukmo_seamless":{"n":127,"mae":2.24,"bias":0.32,"rmse":2.76}},"KOXC":{"best_match":{"n":127,"mae":3.05,"bias":-2.71,"rmse":3.51},"ecmwf_ifs":{"n":127,"mae":1.51,"bias":-1.06,"rmse":1.81},"ecmwf_ifs025":{"n":127,"mae":1.72,"bias":-1.57,"rmse":2.01},"ecmwf_aifs025_single":{"n":127,"mae":1.02,"bias":-0.25,"rmse":1.21},"ncep_nbm_conus":{"n":127,"mae":1.94,"bias":-0.72,"rmse":2.19},"ncep_hrrr_conus":{"n":127,"mae":3.05,"bias":-2.71,"rmse":3.51},"ncep_aigfs025":{"n":127,"mae":2.14,"bias":-1.83,"rmse":2.41},"ncep_hgefs025_ensemble_mean":{"n":127,"mae":1.56,"bias":-0.96,"rmse":1.79},"ukmo_seamless":{"n":127,"mae":1.77,"bias":-1.03,"rmse":2.21}},"KDXR":{"best_match":{"n":121,"mae":3.37,"bias":-2.48,"rmse":3.95},"ecmwf_ifs":{"n":121,"mae":1.94,"bias":-0.86,"rmse":2.28},"ecmwf_ifs025":{"n":121,"mae":1.73,"bias":-0.57,"rmse":2.14},"ecmwf_aifs025_single":{"n":121,"mae":1.91,"bias":1.45,"rmse":2.39},"ncep_nbm_conus":{"n":121,"mae":2.01,"bias":-0.63,"rmse":2.46},"ncep_hrrr_conus":{"n":121,"mae":3.37,"bias":-2.48,"rmse":3.95},"ncep_aigfs025":{"n":121,"mae":2.04,"bias":-0.87,"rmse":2.42},"ncep_hgefs025_ensemble_mean":{"n":121,"mae":1.78,"bias":-0.04,"rmse":2.17},"ukmo_seamless":{"n":121,"mae":2.65,"bias":-0.31,"rmse":3.31}},"KBDR":{"best_match":{"n":119,"mae":4.15,"bias":-4.05,"rmse":4.73},"ecmwf_ifs":{"n":119,"mae":2,"bias":-1.54,"rmse":2.29},"ecmwf_ifs025":{"n":119,"mae":2.62,"bias":-2.32,"rmse":3.06},"ecmwf_aifs025_single":{"n":119,"mae":1.13,"bias":-0.13,"rmse":1.39},"ncep_nbm_conus":{"n":119,"mae":2.85,"bias":-2.24,"rmse":3.34},"ncep_hrrr_conus":{"n":119,"mae":4.15,"bias":-4.05,"rmse":4.73},"ncep_aigfs025":{"n":119,"mae":2.43,"bias":-2.17,"rmse":2.8},"ncep_hgefs025_ensemble_mean":{"n":119,"mae":2.47,"bias":-2.31,"rmse":2.86},"ukmo_seamless":{"n":119,"mae":1.75,"bias":-0.82,"rmse":2.13}},"KHVN":{"best_match":{"n":126,"mae":3.76,"bias":-3.64,"rmse":4.44},"ecmwf_ifs":{"n":126,"mae":2.19,"bias":-1.85,"rmse":2.54},"ecmwf_ifs025":{"n":126,"mae":1.65,"bias":-1.02,"rmse":1.9},"ecmwf_aifs025_single":{"n":126,"mae":1.43,"bias":0.04,"rmse":1.8},"ncep_nbm_conus":{"n":126,"mae":1.71,"bias":-0.62,"rmse":2.08},"ncep_hrrr_conus":{"n":126,"mae":3.76,"bias":-3.64,"rmse":4.44},"ncep_aigfs025":{"n":126,"mae":2.32,"bias":-1.9,"rmse":2.72},"ncep_hgefs025_ensemble_mean":{"n":126,"mae":2.05,"bias":-1.38,"rmse":2.35},"ukmo_seamless":{"n":126,"mae":2.14,"bias":-1.72,"rmse":2.46}},"KGON":{"best_match":{"n":129,"mae":3.41,"bias":-3.02,"rmse":3.79},"ecmwf_ifs":{"n":129,"mae":1.55,"bias":-0.73,"rmse":1.84},"ecmwf_ifs025":{"n":129,"mae":2.11,"bias":-1.57,"rmse":2.41},"ecmwf_aifs025_single":{"n":129,"mae":1.51,"bias":-0.16,"rmse":1.83},"ncep_nbm_conus":{"n":129,"mae":2.62,"bias":-1.78,"rmse":3.17},"ncep_hrrr_conus":{"n":129,"mae":3.41,"bias":-3.02,"rmse":3.79},"ncep_aigfs025":{"n":129,"mae":2.32,"bias":-1.86,"rmse":2.8},"ncep_hgefs025_ensemble_mean":{"n":129,"mae":2.67,"bias":-2.39,"rmse":3.09},"ukmo_seamless":{"n":129,"mae":1.93,"bias":-0.89,"rmse":2.42}},"KIJD":{"best_match":{"n":129,"mae":3.68,"bias":-1.78,"rmse":4.05},"ecmwf_ifs":{"n":129,"mae":2.84,"bias":-0.7,"rmse":3.41},"ecmwf_ifs025":{"n":129,"mae":2.74,"bias":-0.55,"rmse":3.37},"ecmwf_aifs025_single":{"n":129,"mae":2.13,"bias":0.96,"rmse":3.21},"ncep_nbm_conus":{"n":129,"mae":3.42,"bias":-1.09,"rmse":4.29},"ncep_hrrr_conus":{"n":129,"mae":3.68,"bias":-1.78,"rmse":4.05},"ncep_aigfs025":{"n":129,"mae":3.1,"bias":-0.76,"rmse":3.61},"ncep_hgefs025_ensemble_mean":{"n":129,"mae":3.05,"bias":-0.95,"rmse":3.54},"ukmo_seamless":{"n":129,"mae":2.74,"bias":-0.57,"rmse":3.36}},"KBAF":{"best_match":{"n":124,"mae":3.19,"bias":-1.64,"rmse":3.65},"ecmwf_ifs":{"n":124,"mae":2.25,"bias":0.54,"rmse":2.85},"ecmwf_ifs025":{"n":124,"mae":2.15,"bias":-0.31,"rmse":2.54},"ecmwf_aifs025_single":{"n":124,"mae":1.94,"bias":0.58,"rmse":2.66},"ncep_nbm_conus":{"n":124,"mae":2.94,"bias":-1.1,"rmse":3.51},"ncep_hrrr_conus":{"n":124,"mae":3.19,"bias":-1.64,"rmse":3.65},"ncep_aigfs025":{"n":124,"mae":3.01,"bias":-0.47,"rmse":3.41},"ncep_hgefs025_ensemble_mean":{"n":124,"mae":3.41,"bias":-1.7,"rmse":3.71},"ukmo_seamless":{"n":124,"mae":2.6,"bias":1.29,"rmse":3.53}},"KPVD":{"best_match":{"n":127,"mae":3.37,"bias":-3.1,"rmse":3.77},"ecmwf_ifs":{"n":127,"mae":1.95,"bias":0.12,"rmse":2.47},"ecmwf_ifs025":{"n":127,"mae":1.82,"bias":-1.1,"rmse":2.11},"ecmwf_aifs025_single":{"n":127,"mae":1.33,"bias":-0.11,"rmse":1.69},"ncep_nbm_conus":{"n":127,"mae":2.43,"bias":-1.27,"rmse":2.75},"ncep_hrrr_conus":{"n":127,"mae":3.37,"bias":-3.1,"rmse":3.77},"ncep_aigfs025":{"n":127,"mae":2.02,"bias":-1.5,"rmse":2.34},"ncep_hgefs025_ensemble_mean":{"n":127,"mae":2.41,"bias":-2.06,"rmse":2.76},"ukmo_seamless":{"n":127,"mae":2.3,"bias":0.43,"rmse":2.75}}},"run":{"2026-11-29T12:00":{"best_match":{"n":463,"mae":3.26,"bias":-2.7,"rmse":3.87},"ecmwf_ifs":{"n":463,"mae":2.21,"bias":-1.12,"rmse":2.66},"ecmwf_ifs025":{"n":463,"mae":2.24,"bias":-1.37,"rmse":2.71},"ecmwf_aifs025_single":{"n":463,"mae":1.64,"bias":0.26,"rmse":2.24},"ncep_nbm_conus":{"n":463,"mae":2.41,"bias":-0.74,"rmse":3.01},"ncep_hrrr_conus":{"n":463,"mae":3.26,"bias":-2.7,"rmse":3.87},"ncep_aigfs025":{"n":463,"mae":2.49,"bias":-1.66,"rmse":2.94},"ncep_hgefs025_ensemble_mean":{"n":463,"mae":2.3,"bias":-1.39,"rmse":2.82},"ukmo_seamless":{"n":463,"mae":2.02,"bias":-0.61,"rmse":2.57}},"2026-11-30T00:00":{"best_match":{"n":460,"mae":3.58,"bias":-3.27,"rmse":4.09},"ecmwf_ifs":{"n":460,"mae":2.15,"bias":-1.15,"rmse":2.6},"ecmwf_ifs025":{"n":460,"mae":2.06,"bias":-1.31,"rmse":2.5},"ecmwf_aifs025_single":{"n":460,"mae":1.53,"bias":0.19,"rmse":2.09},"ncep_nbm_conus":{"n":460,"mae":2.45,"bias":-1.14,"rmse":3},"ncep_hrrr_conus":{"n":460,"mae":3.58,"bias":-3.27,"rmse":4.09},"ncep_aigfs025":{"n":460,"mae":2.32,"bias":-1.35,"rmse":2.74},"ncep_hgefs025_ensemble_mean":{"n":460,"mae":2.58,"bias":-1.7,"rmse":2.99},"ukmo_seamless":{"n":460,"mae":1.9,"bias":-0.43,"rmse":2.51}},"2026-11-30T12:00":{"best_match":{"n":457,"mae":3.69,"bias":-2.72,"rmse":4.16},"ecmwf_ifs":{"n":457,"mae":1.96,"bias":-0.73,"rmse":2.39},"ecmwf_ifs025":{"n":457,"mae":1.97,"bias":-0.93,"rmse":2.36},"ecmwf_aifs025_single":{"n":457,"mae":1.45,"bias":0.07,"rmse":1.94},"ncep_nbm_conus":{"n":457,"mae":2.88,"bias":-2.07,"rmse":3.53},"ncep_hrrr_conus":{"n":457,"mae":3.69,"bias":-2.72,"rmse":4.16},"ncep_aigfs025":{"n":457,"mae":2.4,"bias":-1.3,"rmse":2.76},"ncep_hgefs025_ensemble_mean":{"n":457,"mae":2.59,"bias":-1.72,"rmse":2.94},"ukmo_seamless":{"n":457,"mae":2.46,"bias":0.05,"rmse":3.03}},"2026-12-01T00:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null},"2026-12-01T12:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null},"2026-12-02T00:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null}}},"Td":{"cases":1399,"overall":{"best_match":{"n":1399,"mae":3.83,"bias":2.83,"rmse":4.83},"ecmwf_ifs":{"n":1399,"mae":2.11,"bias":0.98,"rmse":2.77},"ecmwf_ifs025":{"n":1399,"mae":1.97,"bias":0.84,"rmse":2.56},"ecmwf_aifs025_single":{"n":1399,"mae":2.28,"bias":1.72,"rmse":2.83},"ncep_nbm_conus":{"n":1399,"mae":2.29,"bias":0.89,"rmse":2.87},"ncep_hrrr_conus":{"n":1399,"mae":3.83,"bias":2.83,"rmse":4.83},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":1399,"mae":2.98,"bias":2.4,"rmse":3.71}},"day1":{"best_match":{"n":704,"mae":2.75,"bias":1.08,"rmse":3.46},"ecmwf_ifs":{"n":704,"mae":1.89,"bias":0.86,"rmse":2.48},"ecmwf_ifs025":{"n":704,"mae":1.83,"bias":0.74,"rmse":2.4},"ecmwf_aifs025_single":{"n":704,"mae":2.1,"bias":1.34,"rmse":2.64},"ncep_nbm_conus":{"n":704,"mae":2.21,"bias":0.91,"rmse":2.76},"ncep_hrrr_conus":{"n":704,"mae":2.75,"bias":1.08,"rmse":3.46},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":704,"mae":2.25,"bias":1.55,"rmse":2.89}},"day2":{"best_match":{"n":695,"mae":4.92,"bias":4.61,"rmse":5.91},"ecmwf_ifs":{"n":695,"mae":2.33,"bias":1.1,"rmse":3.04},"ecmwf_ifs025":{"n":695,"mae":2.12,"bias":0.95,"rmse":2.71},"ecmwf_aifs025_single":{"n":695,"mae":2.46,"bias":2.11,"rmse":3},"ncep_nbm_conus":{"n":695,"mae":2.38,"bias":0.88,"rmse":2.97},"ncep_hrrr_conus":{"n":695,"mae":4.92,"bias":4.61,"rmse":5.91},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":695,"mae":3.71,"bias":3.26,"rmse":4.39}},"station":{"KBDL":{"best_match":{"n":138,"mae":4.18,"bias":3.61,"rmse":5.17},"ecmwf_ifs":{"n":138,"mae":1.74,"bias":0.62,"rmse":2.13},"ecmwf_ifs025":{"n":138,"mae":1.77,"bias":0.61,"rmse":2.16},"ecmwf_aifs025_single":{"n":138,"mae":2.36,"bias":2.25,"rmse":2.8},"ncep_nbm_conus":{"n":138,"mae":2.93,"bias":2.75,"rmse":3.49},"ncep_hrrr_conus":{"n":138,"mae":4.18,"bias":3.61,"rmse":5.17},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":138,"mae":2.65,"bias":2.27,"rmse":3.33}},"KHFD":{"best_match":{"n":142,"mae":4.71,"bias":3.79,"rmse":5.48},"ecmwf_ifs":{"n":142,"mae":2.19,"bias":1.97,"rmse":2.81},"ecmwf_ifs025":{"n":142,"mae":1.99,"bias":1.81,"rmse":2.57},"ecmwf_aifs025_single":{"n":142,"mae":2.92,"bias":2.8,"rmse":3.39},"ncep_nbm_conus":{"n":142,"mae":3.94,"bias":3.86,"rmse":4.5},"ncep_hrrr_conus":{"n":142,"mae":4.71,"bias":3.79,"rmse":5.48},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":142,"mae":2.58,"bias":2.39,"rmse":3.21}},"KMMK":{"best_match":{"n":142,"mae":3.93,"bias":3.32,"rmse":4.99},"ecmwf_ifs":{"n":142,"mae":2.16,"bias":0.95,"rmse":2.69},"ecmwf_ifs025":{"n":142,"mae":2.58,"bias":1.9,"rmse":3.12},"ecmwf_aifs025_single":{"n":142,"mae":2.98,"bias":2.53,"rmse":3.43},"ncep_nbm_conus":{"n":142,"mae":2.52,"bias":1.1,"rmse":3},"ncep_hrrr_conus":{"n":142,"mae":3.93,"bias":3.32,"rmse":4.99},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":142,"mae":3.16,"bias":2.78,"rmse":3.75}},"KOXC":{"best_match":{"n":142,"mae":2.43,"bias":1.02,"rmse":3.04},"ecmwf_ifs":{"n":142,"mae":1.51,"bias":-0.61,"rmse":1.81},"ecmwf_ifs025":{"n":142,"mae":1.61,"bias":-1.05,"rmse":1.94},"ecmwf_aifs025_single":{"n":142,"mae":1.2,"bias":-0.28,"rmse":1.58},"ncep_nbm_conus":{"n":142,"mae":1.51,"bias":0,"rmse":1.78},"ncep_hrrr_conus":{"n":142,"mae":2.43,"bias":1.02,"rmse":3.04},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":142,"mae":2.08,"bias":1.32,"rmse":2.56}},"KDXR":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null},"KBDR":{"best_match":{"n":133,"mae":2.92,"bias":1.11,"rmse":3.73},"ecmwf_ifs":{"n":133,"mae":1.49,"bias":0.29,"rmse":1.91},"ecmwf_ifs025":{"n":133,"mae":1.5,"bias":0.18,"rmse":1.92},"ecmwf_aifs025_single":{"n":133,"mae":1.74,"bias":0.86,"rmse":2.12},"ncep_nbm_conus":{"n":133,"mae":2.06,"bias":-0.36,"rmse":2.42},"ncep_hrrr_conus":{"n":133,"mae":2.92,"bias":1.11,"rmse":3.73},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":133,"mae":2.21,"bias":0.81,"rmse":2.71}},"KHVN":{"best_match":{"n":141,"mae":3.3,"bias":2.03,"rmse":4.1},"ecmwf_ifs":{"n":141,"mae":2.03,"bias":0.54,"rmse":2.62},"ecmwf_ifs025":{"n":141,"mae":2.56,"bias":1.81,"rmse":3.3},"ecmwf_aifs025_single":{"n":141,"mae":2.51,"bias":1.84,"rmse":3.05},"ncep_nbm_conus":{"n":141,"mae":2.49,"bias":-0.14,"rmse":3.07},"ncep_hrrr_conus":{"n":141,"mae":3.3,"bias":2.03,"rmse":4.1},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":141,"mae":2.76,"bias":1.94,"rmse":3.51}},"KGON":{"best_match":{"n":139,"mae":4.19,"bias":2.98,"rmse":5.04},"ecmwf_ifs":{"n":139,"mae":1.5,"bias":0.67,"rmse":1.93},"ecmwf_ifs025":{"n":139,"mae":1.53,"bias":0.03,"rmse":1.81},"ecmwf_aifs025_single":{"n":139,"mae":2.06,"bias":1.21,"rmse":2.49},"ncep_nbm_conus":{"n":139,"mae":2.05,"bias":0.59,"rmse":2.41},"ncep_hrrr_conus":{"n":139,"mae":4.19,"bias":2.98,"rmse":5.04},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":139,"mae":4.1,"bias":4.01,"rmse":4.93}},"KIJD":{"best_match":{"n":144,"mae":3.76,"bias":3.37,"rmse":4.65},"ecmwf_ifs":{"n":144,"mae":1.97,"bias":0.73,"rmse":2.8},"ecmwf_ifs025":{"n":144,"mae":2.16,"bias":1.22,"rmse":3.05},"ecmwf_aifs025_single":{"n":144,"mae":2.77,"bias":2.5,"rmse":3.37},"ncep_nbm_conus":{"n":144,"mae":2.15,"bias":0.32,"rmse":2.71},"ncep_hrrr_conus":{"n":144,"mae":3.76,"bias":3.37,"rmse":4.65},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":144,"mae":4.47,"bias":4.42,"rmse":5.19}},"KBAF":{"best_match":{"n":138,"mae":3.65,"bias":3.12,"rmse":4.78},"ecmwf_ifs":{"n":138,"mae":2.22,"bias":1.04,"rmse":2.63},"ecmwf_ifs025":{"n":138,"mae":1.78,"bias":0.08,"rmse":2.24},"ecmwf_aifs025_single":{"n":138,"mae":1.84,"bias":1.43,"rmse":2.37},"ncep_nbm_conus":{"n":138,"mae":1.51,"bias":0.08,"rmse":1.97},"ncep_hrrr_conus":{"n":138,"mae":3.65,"bias":3.12,"rmse":4.78},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":138,"mae":2.84,"bias":1.83,"rmse":3.34}},"KPVD":{"best_match":{"n":140,"mae":5.15,"bias":3.91,"rmse":6.46},"ecmwf_ifs":{"n":140,"mae":4.21,"bias":3.55,"rmse":4.97},"ecmwf_ifs025":{"n":140,"mae":2.2,"bias":1.79,"rmse":2.84},"ecmwf_aifs025_single":{"n":140,"mae":2.33,"bias":2.01,"rmse":3},"ncep_nbm_conus":{"n":140,"mae":1.76,"bias":0.7,"rmse":2.25},"ncep_hrrr_conus":{"n":140,"mae":5.15,"bias":3.91,"rmse":6.46},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":140,"mae":2.85,"bias":2.16,"rmse":3.66}}},"run":{"2026-11-29T12:00":{"best_match":{"n":471,"mae":3.74,"bias":2.29,"rmse":4.51},"ecmwf_ifs":{"n":471,"mae":2.06,"bias":1.04,"rmse":2.56},"ecmwf_ifs025":{"n":471,"mae":2.02,"bias":0.95,"rmse":2.52},"ecmwf_aifs025_single":{"n":471,"mae":2.22,"bias":1.6,"rmse":2.76},"ncep_nbm_conus":{"n":471,"mae":2.21,"bias":0.96,"rmse":2.79},"ncep_hrrr_conus":{"n":471,"mae":3.74,"bias":2.29,"rmse":4.51},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":471,"mae":2.59,"bias":1.79,"rmse":3.13}},"2026-11-30T00:00":{"best_match":{"n":464,"mae":3.83,"bias":2.65,"rmse":4.94},"ecmwf_ifs":{"n":464,"mae":2.03,"bias":0.72,"rmse":2.68},"ecmwf_ifs025":{"n":464,"mae":1.85,"bias":0.54,"rmse":2.43},"ecmwf_aifs025_single":{"n":464,"mae":2.43,"bias":1.93,"rmse":2.98},"ncep_nbm_conus":{"n":464,"mae":2.55,"bias":1.57,"rmse":3.17},"ncep_hrrr_conus":{"n":464,"mae":3.83,"bias":2.65,"rmse":4.94},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":464,"mae":3.1,"bias":2.59,"rmse":3.93}},"2026-11-30T12:00":{"best_match":{"n":464,"mae":3.91,"bias":3.56,"rmse":5.04},"ecmwf_ifs":{"n":464,"mae":2.23,"bias":1.17,"rmse":3.05},"ecmwf_ifs025":{"n":464,"mae":2.04,"bias":1.04,"rmse":2.71},"ecmwf_aifs025_single":{"n":464,"mae":2.17,"bias":1.64,"rmse":2.73},"ncep_nbm_conus":{"n":464,"mae":2.13,"bias":0.15,"rmse":2.62},"ncep_hrrr_conus":{"n":464,"mae":3.91,"bias":3.56,"rmse":5.04},"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":{"n":464,"mae":3.25,"bias":2.84,"rmse":4.02}},"2026-12-01T00:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null},"2026-12-01T12:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null},"2026-12-02T00:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null}}},"W":{"cases":1242,"overall":{"best_match":{"n":1242,"mae":3.18,"bias":-0.8,"rmse":3.95},"ecmwf_ifs":{"n":1242,"mae":2.94,"bias":0.52,"rmse":3.73},"ecmwf_ifs025":{"n":1242,"mae":2.94,"bias":0.41,"rmse":3.71},"ecmwf_aifs025_single":{"n":1242,"mae":3.05,"bias":0.97,"rmse":3.88},"ncep_nbm_conus":{"n":1242,"mae":2.91,"bias":0.69,"rmse":3.67},"ncep_hrrr_conus":{"n":1242,"mae":3.18,"bias":-0.8,"rmse":3.95},"ncep_aigfs025":{"n":1242,"mae":2.94,"bias":-0.51,"rmse":3.71},"ncep_hgefs025_ensemble_mean":{"n":1242,"mae":2.99,"bias":0.91,"rmse":3.79},"ukmo_seamless":{"n":1242,"mae":3.1,"bias":0.88,"rmse":3.86}},"day1":{"best_match":{"n":550,"mae":3.17,"bias":-0.01,"rmse":3.95},"ecmwf_ifs":{"n":550,"mae":2.95,"bias":1.37,"rmse":3.74},"ecmwf_ifs025":{"n":550,"mae":2.93,"bias":0.96,"rmse":3.73},"ecmwf_aifs025_single":{"n":550,"mae":3.27,"bias":1.4,"rmse":4.18},"ncep_nbm_conus":{"n":550,"mae":2.82,"bias":1.31,"rmse":3.56},"ncep_hrrr_conus":{"n":550,"mae":3.17,"bias":-0.01,"rmse":3.95},"ncep_aigfs025":{"n":550,"mae":2.92,"bias":0.04,"rmse":3.71},"ncep_hgefs025_ensemble_mean":{"n":550,"mae":3.17,"bias":1.32,"rmse":3.99},"ukmo_seamless":{"n":550,"mae":3.06,"bias":1.04,"rmse":3.81}},"day2":{"best_match":{"n":692,"mae":3.18,"bias":-1.43,"rmse":3.95},"ecmwf_ifs":{"n":692,"mae":2.94,"bias":-0.16,"rmse":3.71},"ecmwf_ifs025":{"n":692,"mae":2.95,"bias":-0.02,"rmse":3.7},"ecmwf_aifs025_single":{"n":692,"mae":2.87,"bias":0.63,"rmse":3.61},"ncep_nbm_conus":{"n":692,"mae":2.98,"bias":0.19,"rmse":3.75},"ncep_hrrr_conus":{"n":692,"mae":3.18,"bias":-1.43,"rmse":3.95},"ncep_aigfs025":{"n":692,"mae":2.95,"bias":-0.94,"rmse":3.7},"ncep_hgefs025_ensemble_mean":{"n":692,"mae":2.85,"bias":0.59,"rmse":3.61},"ukmo_seamless":{"n":692,"mae":3.12,"bias":0.75,"rmse":3.9}},"station":{"KBDL":{"best_match":{"n":107,"mae":3.49,"bias":-2.21,"rmse":4.31},"ecmwf_ifs":{"n":107,"mae":2.67,"bias":-1.03,"rmse":3.48},"ecmwf_ifs025":{"n":107,"mae":2.75,"bias":-0.78,"rmse":3.35},"ecmwf_aifs025_single":{"n":107,"mae":2.64,"bias":-0.56,"rmse":3.49},"ncep_nbm_conus":{"n":107,"mae":3.06,"bias":-0.58,"rmse":3.78},"ncep_hrrr_conus":{"n":107,"mae":3.49,"bias":-2.21,"rmse":4.31},"ncep_aigfs025":{"n":107,"mae":3.02,"bias":-1.32,"rmse":3.75},"ncep_hgefs025_ensemble_mean":{"n":107,"mae":2.62,"bias":-0.05,"rmse":3.36},"ukmo_seamless":{"n":107,"mae":2.63,"bias":-0.43,"rmse":3.3}},"KHFD":{"best_match":{"n":122,"mae":3.3,"bias":-1.93,"rmse":3.98},"ecmwf_ifs":{"n":122,"mae":2.71,"bias":-0.85,"rmse":3.42},"ecmwf_ifs025":{"n":122,"mae":2.48,"bias":-0.87,"rmse":3.18},"ecmwf_aifs025_single":{"n":122,"mae":2.32,"bias":-0.46,"rmse":3.02},"ncep_nbm_conus":{"n":122,"mae":2.91,"bias":-0.48,"rmse":3.5},"ncep_hrrr_conus":{"n":122,"mae":3.3,"bias":-1.93,"rmse":3.98},"ncep_aigfs025":{"n":122,"mae":2.63,"bias":-1.04,"rmse":3.2},"ncep_hgefs025_ensemble_mean":{"n":122,"mae":2.31,"bias":0.17,"rmse":2.82},"ukmo_seamless":{"n":122,"mae":1.99,"bias":0.3,"rmse":2.55}},"KMMK":{"best_match":{"n":104,"mae":3.48,"bias":-0.33,"rmse":4.01},"ecmwf_ifs":{"n":104,"mae":3.61,"bias":1.87,"rmse":4.41},"ecmwf_ifs025":{"n":104,"mae":3.69,"bias":1.95,"rmse":4.49},"ecmwf_aifs025_single":{"n":104,"mae":3.69,"bias":2.2,"rmse":4.53},"ncep_nbm_conus":{"n":104,"mae":2.76,"bias":0.28,"rmse":3.67},"ncep_hrrr_conus":{"n":104,"mae":3.48,"bias":-0.33,"rmse":4.01},"ncep_aigfs025":{"n":104,"mae":3.37,"bias":1.33,"rmse":3.97},"ncep_hgefs025_ensemble_mean":{"n":104,"mae":3.59,"bias":2.23,"rmse":4.41},"ukmo_seamless":{"n":104,"mae":3.46,"bias":2.39,"rmse":4.35}},"KOXC":{"best_match":{"n":119,"mae":2.62,"bias":0.73,"rmse":3.33},"ecmwf_ifs":{"n":119,"mae":2.71,"bias":1.02,"rmse":3.36},"ecmwf_ifs025":{"n":119,"mae":2.58,"bias":0.41,"rmse":3.19},"ecmwf_aifs025_single":{"n":119,"mae":2.43,"bias":0.75,"rmse":3.21},"ncep_nbm_conus":{"n":119,"mae":3.52,"bias":1.05,"rmse":4.3},"ncep_hrrr_conus":{"n":119,"mae":2.62,"bias":0.73,"rmse":3.33},"ncep_aigfs025":{"n":119,"mae":2.73,"bias":-1.1,"rmse":3.49},"ncep_hgefs025_ensemble_mean":{"n":119,"mae":2.61,"bias":-0.26,"rmse":3.26},"ukmo_seamless":{"n":119,"mae":2.54,"bias":0.06,"rmse":3.25}},"KDXR":{"best_match":{"n":116,"mae":2.97,"bias":0.66,"rmse":3.79},"ecmwf_ifs":{"n":116,"mae":3.33,"bias":2.18,"rmse":4.11},"ecmwf_ifs025":{"n":116,"mae":3.47,"bias":2.5,"rmse":4.2},"ecmwf_aifs025_single":{"n":116,"mae":3.14,"bias":2.12,"rmse":4.01},"ncep_nbm_conus":{"n":116,"mae":2.72,"bias":0.67,"rmse":3.42},"ncep_hrrr_conus":{"n":116,"mae":2.97,"bias":0.66,"rmse":3.79},"ncep_aigfs025":{"n":116,"mae":2.89,"bias":0.92,"rmse":3.54},"ncep_hgefs025_ensemble_mean":{"n":116,"mae":3.51,"bias":2.32,"rmse":4.4},"ukmo_seamless":{"n":116,"mae":3.46,"bias":1.89,"rmse":4.35}},"KBDR":{"best_match":{"n":111,"mae":2.92,"bias":-1.35,"rmse":3.62},"ecmwf_ifs":{"n":111,"mae":2.21,"bias":-0.29,"rmse":2.69},"ecmwf_ifs025":{"n":111,"mae":2.42,"bias":-0.56,"rmse":2.91},"ecmwf_aifs025_single":{"n":111,"mae":2.6,"bias":0.97,"rmse":3.26},"ncep_nbm_conus":{"n":111,"mae":2.41,"bias":1.22,"rmse":3.21},"ncep_hrrr_conus":{"n":111,"mae":2.92,"bias":-1.35,"rmse":3.62},"ncep_aigfs025":{"n":111,"mae":2.71,"bias":-1.33,"rmse":3.22},"ncep_hgefs025_ensemble_mean":{"n":111,"mae":2.59,"bias":0.76,"rmse":3.37},"ukmo_seamless":{"n":111,"mae":3.14,"bias":0.06,"rmse":3.91}},"KHVN":{"best_match":{"n":126,"mae":2.81,"bias":0.84,"rmse":3.51},"ecmwf_ifs":{"n":126,"mae":2.64,"bias":0.58,"rmse":3.35},"ecmwf_ifs025":{"n":126,"mae":2.74,"bias":0.66,"rmse":3.56},"ecmwf_aifs025_single":{"n":126,"mae":4.08,"bias":3.06,"rmse":4.53},"ncep_nbm_conus":{"n":126,"mae":3.18,"bias":1.17,"rmse":3.77},"ncep_hrrr_conus":{"n":126,"mae":2.81,"bias":0.84,"rmse":3.51},"ncep_aigfs025":{"n":126,"mae":3.06,"bias":-0.31,"rmse":4.03},"ncep_hgefs025_ensemble_mean":{"n":126,"mae":3.67,"bias":2.13,"rmse":4.39},"ukmo_seamless":{"n":126,"mae":3.42,"bias":2.19,"rmse":4.21}},"KGON":{"best_match":{"n":107,"mae":3.34,"bias":-2.44,"rmse":4.34},"ecmwf_ifs":{"n":107,"mae":2.68,"bias":-0.9,"rmse":3.58},"ecmwf_ifs025":{"n":107,"mae":3.03,"bias":-1.77,"rmse":4.18},"ecmwf_aifs025_single":{"n":107,"mae":3.02,"bias":-2.14,"rmse":4.14},"ncep_nbm_conus":{"n":107,"mae":2.78,"bias":0.38,"rmse":3.46},"ncep_hrrr_conus":{"n":107,"mae":3.34,"bias":-2.44,"rmse":4.34},"ncep_aigfs025":{"n":107,"mae":3.65,"bias":-3.24,"rmse":4.92},"ncep_hgefs025_ensemble_mean":{"n":107,"mae":3.06,"bias":-1.33,"rmse":4.05},"ukmo_seamless":{"n":107,"mae":3.96,"bias":1.77,"rmse":4.8}},"KIJD":{"best_match":{"n":123,"mae":2.67,"bias":0.38,"rmse":3.23},"ecmwf_ifs":{"n":123,"mae":3.62,"bias":2.98,"rmse":4.33},"ecmwf_ifs025":{"n":123,"mae":3.97,"bias":3.24,"rmse":4.63},"ecmwf_aifs025_single":{"n":123,"mae":3.48,"bias":2.7,"rmse":4.29},"ncep_nbm_conus":{"n":123,"mae":2.46,"bias":1.19,"rmse":3.22},"ncep_hrrr_conus":{"n":123,"mae":2.67,"bias":0.38,"rmse":3.23},"ncep_aigfs025":{"n":123,"mae":3.09,"bias":1.67,"rmse":3.66},"ncep_hgefs025_ensemble_mean":{"n":123,"mae":3.35,"bias":2.41,"rmse":3.98},"ukmo_seamless":{"n":123,"mae":2.84,"bias":1.75,"rmse":3.4}},"KBAF":{"best_match":{"n":95,"mae":4.54,"bias":-1.78,"rmse":5.21},"ecmwf_ifs":{"n":95,"mae":3.86,"bias":-0.35,"rmse":4.44},"ecmwf_ifs025":{"n":95,"mae":2.9,"bias":-0.12,"rmse":3.55},"ecmwf_aifs025_single":{"n":95,"mae":3.58,"bias":1.08,"rmse":4.51},"ncep_nbm_conus":{"n":95,"mae":3.04,"bias":0.86,"rmse":4.08},"ncep_hrrr_conus":{"n":95,"mae":4.54,"bias":-1.78,"rmse":5.21},"ncep_aigfs025":{"n":95,"mae":2.79,"bias":-0.13,"rmse":3.61},"ncep_hgefs025_ensemble_mean":{"n":95,"mae":3.12,"bias":1.26,"rmse":4.18},"ukmo_seamless":{"n":95,"mae":4.15,"bias":-0.17,"rmse":4.75}},"KPVD":{"best_match":{"n":112,"mae":3.18,"bias":-2.02,"rmse":4.16},"ecmwf_ifs":{"n":112,"mae":2.48,"bias":0.1,"rmse":3.56},"ecmwf_ifs025":{"n":112,"mae":2.31,"bias":-0.49,"rmse":3.15},"ecmwf_aifs025_single":{"n":112,"mae":2.58,"bias":0.53,"rmse":3.31},"ncep_nbm_conus":{"n":112,"mae":3.15,"bias":1.71,"rmse":3.84},"ncep_hrrr_conus":{"n":112,"mae":3.18,"bias":-2.02,"rmse":4.16},"ncep_aigfs025":{"n":112,"mae":2.45,"bias":-1.22,"rmse":3.12},"ncep_hgefs025_ensemble_mean":{"n":112,"mae":2.44,"bias":0.17,"rmse":3.04},"ukmo_seamless":{"n":112,"mae":2.76,"bias":-0.42,"rmse":3.28}}},"run":{"2026-11-29T12:00":{"best_match":{"n":424,"mae":3.07,"bias":-0.52,"rmse":3.87},"ecmwf_ifs":{"n":424,"mae":3.06,"bias":0.98,"rmse":3.91},"ecmwf_ifs025":{"n":424,"mae":3,"bias":0.65,"rmse":3.81},"ecmwf_aifs025_single":{"n":424,"mae":3.18,"bias":1.19,"rmse":4.03},"ncep_nbm_conus":{"n":424,"mae":3.05,"bias":1.67,"rmse":3.8},"ncep_hrrr_conus":{"n":424,"mae":3.07,"bias":-0.52,"rmse":3.87},"ncep_aigfs025":{"n":424,"mae":3.02,"bias":-0.23,"rmse":3.79},"ncep_hgefs025_ensemble_mean":{"n":424,"mae":3.21,"bias":1.1,"rmse":4.02},"ukmo_seamless":{"n":424,"mae":3.2,"bias":0.7,"rmse":3.97}},"2026-11-30T00:00":{"best_match":{"n":413,"mae":3.45,"bias":-0.87,"rmse":4.21},"ecmwf_ifs":{"n":413,"mae":3.04,"bias":0.36,"rmse":3.83},"ecmwf_ifs025":{"n":413,"mae":3.02,"bias":0.19,"rmse":3.81},"ecmwf_aifs025_single":{"n":413,"mae":3.15,"bias":0.73,"rmse":4.05},"ncep_nbm_conus":{"n":413,"mae":3.08,"bias":0.92,"rmse":3.8},"ncep_hrrr_conus":{"n":413,"mae":3.45,"bias":-0.87,"rmse":4.21},"ncep_aigfs025":{"n":413,"mae":3.11,"bias":-0.42,"rmse":3.93},"ncep_hgefs025_ensemble_mean":{"n":413,"mae":3.08,"bias":0.91,"rmse":3.91},"ukmo_seamless":{"n":413,"mae":3.25,"bias":0.8,"rmse":4.05}},"2026-11-30T12:00":{"best_match":{"n":405,"mae":3.01,"bias":-1.03,"rmse":3.76},"ecmwf_ifs":{"n":405,"mae":2.73,"bias":0.2,"rmse":3.41},"ecmwf_ifs025":{"n":405,"mae":2.8,"bias":0.4,"rmse":3.51},"ecmwf_aifs025_single":{"n":405,"mae":2.81,"bias":0.98,"rmse":3.52},"ncep_nbm_conus":{"n":405,"mae":2.59,"bias":-0.58,"rmse":3.37},"ncep_hrrr_conus":{"n":405,"mae":3.01,"bias":-1.03,"rmse":3.76},"ncep_aigfs025":{"n":405,"mae":2.68,"bias":-0.88,"rmse":3.37},"ncep_hgefs025_ensemble_mean":{"n":405,"mae":2.66,"bias":0.72,"rmse":3.38},"ukmo_seamless":{"n":405,"mae":2.83,"bias":1.14,"rmse":3.55}},"2026-12-01T00:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null},"2026-12-01T12:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null},"2026-12-02T00:00":{"best_match":null,"ecmwf_ifs":null,"ecmwf_ifs025":null,"ecmwf_aifs025_single":null,"ncep_nbm_conus":null,"ncep_hrrr_conus":null,"ncep_aigfs025":null,"ncep_hgefs025_ensemble_mean":null,"ukmo_seamless":null}}}},"daily":{"cases":33,"runs":["2026-11-29T12:00","2026-11-30T00:00","2026-11-30T12:00"],"days":["2026-11-30","2026-12-01","2026-12-02"],"both":{"best_match":{"n":66,"mae":3.35,"bias":-2.66,"rmse":3.91},"ecmwf_ifs":{"n":66,"mae":1.66,"bias":-0.27,"rmse":2.08},"ecmwf_ifs025":{"n":66,"mae":1.67,"bias":-0.46,"rmse":2.02},"ecmwf_aifs025_single":{"n":66,"mae":1.59,"bias":0.36,"rmse":2.2},"ncep_nbm_conus":{"n":66,"mae":1.82,"bias":-0.83,"rmse":2.19},"ncep_hrrr_conus":{"n":66,"mae":3.35,"bias":-2.66,"rmse":3.91},"ncep_aigfs025":{"n":66,"mae":2.13,"bias":-1.13,"rmse":2.48},"ncep_hgefs025_ensemble_mean":{"n":66,"mae":2.29,"bias":-1.3,"rmse":2.65},"ukmo_seamless":{"n":66,"mae":2.79,"bias":-0.44,"rmse":3.39}},"max":{"best_match":{"n":33,"mae":2.29,"bias":-2.05,"rmse":2.6},"ecmwf_ifs":{"n":33,"mae":1.17,"bias":-0.35,"rmse":1.37},"ecmwf_ifs025":{"n":33,"mae":1.19,"bias":-0.56,"rmse":1.44},"ecmwf_aifs025_single":{"n":33,"mae":1.28,"bias":-0.78,"rmse":1.7},"ncep_nbm_conus":{"n":33,"mae":1.77,"bias":-0.08,"rmse":2},"ncep_hrrr_conus":{"n":33,"mae":2.29,"bias":-2.05,"rmse":2.6},"ncep_aigfs025":{"n":33,"mae":2.12,"bias":-2.1,"rmse":2.45},"ncep_hgefs025_ensemble_mean":{"n":33,"mae":2.38,"bias":-2.28,"rmse":2.74},"ukmo_seamless":{"n":33,"mae":3.03,"bias":-3.03,"rmse":3.34}},"min":{"best_match":{"n":33,"mae":4.42,"bias":-3.27,"rmse":4.88},"ecmwf_ifs":{"n":33,"mae":2.14,"bias":-0.2,"rmse":2.61},"ecmwf_ifs025":{"n":33,"mae":2.15,"bias":-0.36,"rmse":2.46},"ecmwf_aifs025_single":{"n":33,"mae":1.9,"bias":1.51,"rmse":2.61},"ncep_nbm_conus":{"n":33,"mae":1.86,"bias":-1.58,"rmse":2.37},"ncep_hrrr_conus":{"n":33,"mae":4.42,"bias":-3.27,"rmse":4.88},"ncep_aigfs025":{"n":33,"mae":2.14,"bias":-0.17,"rmse":2.51},"ncep_hgefs025_ensemble_mean":{"n":33,"mae":2.19,"bias":-0.32,"rmse":2.55},"ukmo_seamless":{"n":33,"mae":2.55,"bias":2.16,"rmse":3.45}},"station":{"KBDL":{"best_match":{"n":6,"mae":3.78,"bias":-2.62,"rmse":4.01},"ecmwf_ifs":{"n":6,"mae":1.78,"bias":-0.45,"rmse":2.09},"ecmwf_ifs025":{"n":6,"mae":1.92,"bias":-0.55,"rmse":2.2},"ecmwf_aifs025_single":{"n":6,"mae":1.93,"bias":-0.13,"rmse":2.56},"ncep_nbm_conus":{"n":6,"mae":1.62,"bias":-1.62,"rmse":1.91},"ncep_hrrr_conus":{"n":6,"mae":3.78,"bias":-2.62,"rmse":4.01},"ncep_aigfs025":{"n":6,"mae":3.32,"bias":-1.68,"rmse":3.61},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":3.6,"bias":-2.27,"rmse":3.71},"ukmo_seamless":{"n":6,"mae":3.52,"bias":-0.12,"rmse":4.15}},"KHFD":{"best_match":{"n":6,"mae":3.88,"bias":-3.58,"rmse":4.76},"ecmwf_ifs":{"n":6,"mae":2.27,"bias":-1.47,"rmse":2.57},"ecmwf_ifs025":{"n":6,"mae":2.07,"bias":-1.33,"rmse":2.36},"ecmwf_aifs025_single":{"n":6,"mae":1.17,"bias":-0.7,"rmse":1.49},"ncep_nbm_conus":{"n":6,"mae":3.58,"bias":-2.18,"rmse":4.09},"ncep_hrrr_conus":{"n":6,"mae":3.88,"bias":-3.58,"rmse":4.76},"ncep_aigfs025":{"n":6,"mae":1.78,"bias":-1.78,"rmse":1.99},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":2.63,"bias":-2.63,"rmse":2.85},"ukmo_seamless":{"n":6,"mae":0.87,"bias":-0.8,"rmse":1.36}},"KMMK":{"best_match":{"n":6,"mae":3,"bias":-2.33,"rmse":3.75},"ecmwf_ifs":{"n":6,"mae":1.77,"bias":-1,"rmse":2.08},"ecmwf_ifs025":{"n":6,"mae":1.7,"bias":-0.43,"rmse":1.91},"ecmwf_aifs025_single":{"n":6,"mae":0.48,"bias":0.45,"rmse":0.84},"ncep_nbm_conus":{"n":6,"mae":1.85,"bias":-0.48,"rmse":1.88},"ncep_hrrr_conus":{"n":6,"mae":3,"bias":-2.33,"rmse":3.75},"ncep_aigfs025":{"n":6,"mae":1.7,"bias":-1.03,"rmse":1.77},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":1.63,"bias":-0.93,"rmse":1.85},"ukmo_seamless":{"n":6,"mae":1.98,"bias":-0.45,"rmse":2.57}},"KOXC":{"best_match":{"n":6,"mae":2.93,"bias":-2.8,"rmse":3.96},"ecmwf_ifs":{"n":6,"mae":1.68,"bias":-0.05,"rmse":1.87},"ecmwf_ifs025":{"n":6,"mae":1.58,"bias":-0.62,"rmse":1.69},"ecmwf_aifs025_single":{"n":6,"mae":0.32,"bias":0.08,"rmse":0.39},"ncep_nbm_conus":{"n":6,"mae":1.87,"bias":-0.1,"rmse":2.05},"ncep_hrrr_conus":{"n":6,"mae":2.93,"bias":-2.8,"rmse":3.96},"ncep_aigfs025":{"n":6,"mae":1.37,"bias":-1.37,"rmse":1.57},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":1.25,"bias":-0.45,"rmse":1.34},"ukmo_seamless":{"n":6,"mae":1.78,"bias":-0.95,"rmse":2.21}},"KDXR":{"best_match":{"n":6,"mae":3.13,"bias":-2.27,"rmse":3.54},"ecmwf_ifs":{"n":6,"mae":1.2,"bias":0.1,"rmse":1.6},"ecmwf_ifs025":{"n":6,"mae":1.15,"bias":0.48,"rmse":1.5},"ecmwf_aifs025_single":{"n":6,"mae":1.9,"bias":1.9,"rmse":2.53},"ncep_nbm_conus":{"n":6,"mae":1.33,"bias":-0.03,"rmse":1.39},"ncep_hrrr_conus":{"n":6,"mae":3.13,"bias":-2.27,"rmse":3.54},"ncep_aigfs025":{"n":6,"mae":1.73,"bias":-0.57,"rmse":1.97},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":1.1,"bias":0.37,"rmse":1.88},"ukmo_seamless":{"n":6,"mae":2.5,"bias":-0.1,"rmse":3.27}},"KBDR":{"best_match":{"n":6,"mae":2.72,"bias":-2.72,"rmse":2.83},"ecmwf_ifs":{"n":6,"mae":1.23,"bias":0.47,"rmse":1.58},"ecmwf_ifs025":{"n":6,"mae":1.18,"bias":-0.25,"rmse":1.46},"ecmwf_aifs025_single":{"n":6,"mae":2.47,"bias":1.27,"rmse":2.9},"ncep_nbm_conus":{"n":6,"mae":1.72,"bias":-0.75,"rmse":2.22},"ncep_hrrr_conus":{"n":6,"mae":2.72,"bias":-2.72,"rmse":2.83},"ncep_aigfs025":{"n":6,"mae":1.9,"bias":-0.63,"rmse":2.09},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":2.37,"bias":-0.93,"rmse":2.72},"ukmo_seamless":{"n":6,"mae":3.52,"bias":0.32,"rmse":3.63}},"KHVN":{"best_match":{"n":6,"mae":4.55,"bias":-4.55,"rmse":4.94},"ecmwf_ifs":{"n":6,"mae":1.85,"bias":-1.85,"rmse":2.07},"ecmwf_ifs025":{"n":6,"mae":2.12,"bias":-1.65,"rmse":2.23},"ecmwf_aifs025_single":{"n":6,"mae":2.3,"bias":-1.07,"rmse":2.77},"ncep_nbm_conus":{"n":6,"mae":1.48,"bias":-1.48,"rmse":1.63},"ncep_hrrr_conus":{"n":6,"mae":4.55,"bias":-4.55,"rmse":4.94},"ncep_aigfs025":{"n":6,"mae":2.22,"bias":-2.22,"rmse":2.46},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":2.27,"bias":-2.03,"rmse":2.47},"ukmo_seamless":{"n":6,"mae":2.77,"bias":-2.53,"rmse":3.26}},"KGON":{"best_match":{"n":6,"mae":3.58,"bias":-3.58,"rmse":3.93},"ecmwf_ifs":{"n":6,"mae":1.08,"bias":-0.55,"rmse":1.17},"ecmwf_ifs025":{"n":6,"mae":1.3,"bias":-1.1,"rmse":1.4},"ecmwf_aifs025_single":{"n":6,"mae":1.43,"bias":0.1,"rmse":1.53},"ncep_nbm_conus":{"n":6,"mae":1.67,"bias":-1.67,"rmse":1.95},"ncep_hrrr_conus":{"n":6,"mae":3.58,"bias":-3.58,"rmse":3.93},"ncep_aigfs025":{"n":6,"mae":2.22,"bias":-1.52,"rmse":2.7},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":2.23,"bias":-2.07,"rmse":2.53},"ukmo_seamless":{"n":6,"mae":3.2,"bias":-1.63,"rmse":3.67}},"KIJD":{"best_match":{"n":6,"mae":2.28,"bias":-0.12,"rmse":2.76},"ecmwf_ifs":{"n":6,"mae":1.57,"bias":1.2,"rmse":2.09},"ecmwf_ifs025":{"n":6,"mae":1.63,"bias":1.3,"rmse":2.45},"ecmwf_aifs025_single":{"n":6,"mae":2.33,"bias":2.33,"rmse":3.09},"ncep_nbm_conus":{"n":6,"mae":1.28,"bias":0.88,"rmse":1.88},"ncep_hrrr_conus":{"n":6,"mae":2.28,"bias":-0.12,"rmse":2.76},"ncep_aigfs025":{"n":6,"mae":1.68,"bias":0.85,"rmse":2.51},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":1.83,"bias":0.77,"rmse":2.51},"ukmo_seamless":{"n":6,"mae":3.95,"bias":0.98,"rmse":4.37}},"KBAF":{"best_match":{"n":6,"mae":3.4,"bias":-1.47,"rmse":3.83},"ecmwf_ifs":{"n":6,"mae":1.53,"bias":1,"rmse":2.39},"ecmwf_ifs025":{"n":6,"mae":1.75,"bias":0.35,"rmse":2.44},"ecmwf_aifs025_single":{"n":6,"mae":1.8,"bias":0,"rmse":2.54},"ncep_nbm_conus":{"n":6,"mae":1.67,"bias":-0.7,"rmse":1.83},"ncep_hrrr_conus":{"n":6,"mae":3.4,"bias":-1.47,"rmse":3.83},"ncep_aigfs025":{"n":6,"mae":3.02,"bias":-1.08,"rmse":3.32},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":3.52,"bias":-2.12,"rmse":3.54},"ukmo_seamless":{"n":6,"mae":3.12,"bias":0.75,"rmse":3.88}},"KPVD":{"best_match":{"n":6,"mae":3.63,"bias":-3.2,"rmse":4.1},"ecmwf_ifs":{"n":6,"mae":2.25,"bias":-0.38,"rmse":2.86},"ecmwf_ifs025":{"n":6,"mae":1.98,"bias":-1.28,"rmse":2.14},"ecmwf_aifs025_single":{"n":6,"mae":1.35,"bias":-0.25,"rmse":1.7},"ncep_nbm_conus":{"n":6,"mae":1.92,"bias":-1.05,"rmse":2.11},"ncep_hrrr_conus":{"n":6,"mae":3.63,"bias":-3.2,"rmse":4.1},"ncep_aigfs025":{"n":6,"mae":2.47,"bias":-1.43,"rmse":2.55},"ncep_hgefs025_ensemble_mean":{"n":6,"mae":2.73,"bias":-2.03,"rmse":2.78},"ukmo_seamless":{"n":6,"mae":3.53,"bias":-0.27,"rmse":3.75}}},"obs":{"KBDL|2026-11-30":{"max":60,"min":40,"src":"NWS climate report","pcp":"0.34"},"KBDL|2026-12-01":{"max":46,"min":29,"src":"NWS climate report","pcp":"0.00"},"KBDL|2026-12-02":{"max":47,"min":27,"src":"ASOS obs","pcp":null},"KHFD|2026-11-30":{"max":58,"min":42,"src":"ASOS obs","pcp":null},"KHFD|2026-12-01":{"max":46,"min":37,"src":"ASOS obs","pcp":null},"KHFD|2026-12-02":{"max":48,"min":28,"src":"ASOS obs","pcp":null},"KMMK|2026-11-30":{"max":58,"min":41,"src":"ASOS obs","pcp":null},"KMMK|2026-12-01":{"max":47,"min":32,"src":"ASOS obs","pcp":null},"KMMK|2026-12-02":{"max":48,"min":27,"src":"ASOS obs","pcp":null},"KOXC|2026-11-30":{"max":55,"min":39,"src":"ASOS obs","pcp":null},"KOXC|2026-12-01":{"max":45,"min":32,"src":"ASOS obs","pcp":null},"KOXC|2026-12-02":{"max":46,"min":28,"src":"ASOS obs","pcp":null},"KDXR|2026-11-30":{"max":57,"min":39,"src":"ASOS obs","pcp":null},"KDXR|2026-12-01":{"max":46,"min":30,"src":"ASOS obs","pcp":null},"KDXR|2026-12-02":{"max":46,"min":27,"src":"ASOS obs","pcp":null},"KBDR|2026-11-30":{"max":60,"min":38,"src":"NWS climate report","pcp":"0.30"},"KBDR|2026-12-01":{"max":49,"min":35,"src":"NWS climate report","pcp":"0.00"},"KBDR|2026-12-02":{"max":48,"min":33,"src":"ASOS obs","pcp":null},"KHVN|2026-11-30":{"max":61,"min":43,"src":"ASOS obs","pcp":null},"KHVN|2026-12-01":{"max":48,"min":36,"src":"ASOS obs","pcp":null},"KHVN|2026-12-02":{"max":47,"min":30,"src":"ASOS obs","pcp":null},"KGON|2026-11-30":{"max":61,"min":41,"src":"ASOS obs","pcp":null},"KGON|2026-12-01":{"max":46,"min":33,"src":"ASOS obs","pcp":null},"KGON|2026-12-02":{"max":46,"min":30,"src":"ASOS obs","pcp":null},"KIJD|2026-11-30":{"max":57,"min":37,"src":"ASOS obs","pcp":null},"KIJD|2026-12-01":{"max":45,"min":27,"src":"ASOS obs","pcp":null},"KIJD|2026-12-02":{"max":47,"min":26,"src":"ASOS obs","pcp":null},"KBAF|2026-11-30":{"max":57,"min":39,"src":"ASOS obs","pcp":null},"KBAF|2026-12-01":{"max":45,"min":27,"src":"ASOS obs","pcp":null},"KBAF|2026-12-02":{"max":46,"min":25,"src":"ASOS obs","pcp":null},"KPVD|2026-11-30":{"max":60,"min":42,"src":"NWS climate report","pcp":"0.49"},"KPVD|2026-12-01":{"max":47,"min":31,"src":"NWS climate report","pcp":"0.00"},"KPVD|2026-12-02":{"max":46,"min":30,"src":"ASOS obs","pcp":null}}},"merged":["ncep_gfs_seamless"],"missing":["Best match 2026-12-01T00:00","Best match 2026-12-01T12:00","Best match 2026-12-02T00:00"],"updated":"2026-12-03T05:29:56.842Z"};
+const ORDER=["best_match","ecmwf_ifs","ecmwf_ifs025","ecmwf_aifs025_single","ncep_nbm_conus","ncep_hrrr_conus","ncep_gfs_seamless","ncep_aigfs025","ncep_hgefs025_ensemble_mean","ukmo_seamless"];
+const NAME={best_match:"Best match",ecmwf_ifs:"ECMWF IFS 9km",ecmwf_ifs025:"ECMWF IFS 0.25°",ecmwf_aifs025_single:"ECMWF AIFS",ncep_nbm_conus:"NBM",
+  ncep_hrrr_conus:"HRRR",ncep_gfs_seamless:"GFS seamless",ncep_aigfs025:"AIGFS",ncep_hgefs025_ensemble_mean:"HGEFS ens. mean",ukmo_seamless:"UKMO"};
+const SHORT=m=>NAME[m].replace("ECMWF ","").replace(" ens. mean","");
+const SITE={KBDL:"Windsor Locks (Bradley)",KHFD:"Hartford (Brainard)",KMMK:"Meriden",KOXC:"Waterbury-Oxford",KDXR:"Danbury",KBDR:"Bridgeport",KHVN:"New Haven",KGON:"Groton-New London",KIJD:"Willimantic",KBAF:"Westfield-Springfield",KPVD:"Providence"};
+const SITES=Object.keys(SITE);
+const CLI_ID={KBDL:"BDL",KBDR:"BDR",KPVD:"PVD"};
+const STORE="mv_ct_scores_v1";
+const $=id=>document.getElementById(id);
+const store={get(){try{return JSON.parse(localStorage.getItem(STORE)||"null")}catch(e){return null}},set(v){try{localStorage.setItem(STORE,JSON.stringify(v))}catch(e){}}};
+
+/* ================= scoring engine (same method as the original analysis) ================= */
+const HOUR=3600e3;
+const iso=d=>d.toISOString().slice(0,16);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function getJSON(url,tries=3){
+  let last;
+  for(let t=0;t<tries;t++){
+    try{const r=await fetch(url);if(r.ok)return await r.json();last=new Error(`HTTP ${r.status}`);if(r.status===400)break}
+    catch(e){last=e}
+    await sleep(1500*(t+1));
+  }
+  throw last;
+}
+async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k],k)}}));return out}
+function stats(errs){const n=errs.length;if(!n)return null;let a=0,s=0,q=0;for(const e of errs){a+=Math.abs(e);s+=e;q+=e*e}
+  const r=x=>Math.round(x*100)/100;return {n,mae:r(a/n),bias:r(s/n),rmse:r(Math.sqrt(q/n))}}
+const c2f=c=>c==null?null:c*9/5+32, kmh2mph=k=>k==null?null:k/1.609344;
+function dewFromRH(tf,rh){if(tf==null||rh==null||rh<=0)return null;const t=(tf-32)*5/9,a=17.625,b=243.04,g=Math.log(rh/100)+a*t/(b+t);return (b*g/(a-g))*9/5+32}
+const MON={JANUARY:1,FEBRUARY:2,MARCH:3,APRIL:4,MAY:5,JUNE:6,JULY:7,AUGUST:8,SEPTEMBER:9,OCTOBER:10,NOVEMBER:11,DECEMBER:12};
+
+async function computeScores(meta,progress){
+  const now=new Date();
+  /* runs: the newest 00Z/12Z cycle at least 24 h old, plus the five before it */
+  const latest=new Date(Math.floor((now.getTime()-24*HOUR)/(12*HOUR))*12*HOUR);
+  const runs=[5,4,3,2,1,0].map(k=>iso(new Date(latest.getTime()-k*12*HOUR)));
+  const r0first=new Date(runs[0]+":00Z");
+
+  /* observations */
+  progress("Pulling NWS observations…");
+  const OBS={};
+  await pool(SITES,4,async st=>{
+    let url=`https://api.weather.gov/stations/${st}/observations?start=${encodeURIComponent(r0first.toISOString().replace(".000",""))}&end=${encodeURIComponent(now.toISOString().replace(/\.\d+Z/,"Z"))}`;
+    const rows=[];let pages=0;
+    while(url&&pages<8){const j=await getJSON(url);const f=j.features||[];pages++;
+      for(const x of f){const p=x.properties;rows.push({t:p.timestamp,temp_c:p.temperature&&p.temperature.value,dew_c:p.dewpoint&&p.dewpoint.value,wind_kmh:p.windSpeed&&p.windSpeed.value,raw:(p.rawMessage||"").slice(0,20)})}
+      const nx=j.pagination&&j.pagination.next;url=f.length&&nx&&nx!==url?nx:null}
+    OBS[st]=rows;
+  });
+  /* hourly obs: nearest the top of the hour within −15/+10 min, METAR preferred */
+  const hourly={};
+  for(const st of SITES){const best={};
+    for(const r of OBS[st]){if(r.temp_c==null)continue;const t=new Date(r.t);const top=new Date(Math.floor((t.getTime()+15*60e3)/HOUR)*HOUR);
+      const off=(t-top)/60e3;if(off<-15||off>10)continue;const sc=Math.abs(off)+(/^(METAR|SPECI|K)/.test(r.raw)?0:30);
+      const k=top.getTime();if(!best[k]||sc<best[k][0])best[k]=[sc,r]}
+    hourly[st]={};for(const k in best){const r=best[k][1];hourly[st][k]={T:c2f(r.temp_c),Td:c2f(r.dew_c),W:kmh2mph(r.wind_kmh)}}}
+
+  /* forecasts: one request per (run, model) with all 11 sites */
+  const lats=SITES.map(s=>meta[s].lat).join(","),lons=SITES.map(s=>meta[s].lon).join(",");
+  const jobs=[];runs.forEach(r=>ORDER.forEach(m=>jobs.push([r,m])));
+  let done=0;const FC={};
+  await pool(jobs,4,async([run,model])=>{
+    const q=new URLSearchParams({latitude:lats,longitude:lons,hourly:"temperature_2m,dew_point_2m,relative_humidity_2m,wind_speed_10m",models:model,run,forecast_hours:"49",temperature_unit:"fahrenheit",wind_speed_unit:"mph"});
+    try{const j=await getJSON("https://single-runs-api.open-meteo.com/v1/forecast?"+q);const arr=Array.isArray(j)?j:[j];
+      FC[run+"|"+model]={};arr.forEach((loc,i)=>FC[run+"|"+model][SITES[i]]=loc.hourly)}
+    catch(e){/* a missing run/model is skipped and noted */}
+    progress(`Pulling model runs… ${++done}/${jobs.length}`);
+  });
+
+  /* merge feeds that are identical to HRRR over these 48 h (Best match and GFS seamless usually are) */
+  const same=(a,b)=>runs.every(r=>{const x=FC[r+"|"+a],y=FC[r+"|"+b];return x&&y&&SITES.every(s=>JSON.stringify(x[s].temperature_2m)===JSON.stringify(y[s].temperature_2m))});
+  const merged=["best_match","ncep_gfs_seamless"].filter(m=>same(m,"ncep_hrrr_conus"));
+  const MODELS=ORDER.filter(m=>!merged.includes(m)&&runs.some(r=>FC[r+"|"+m]));
+
+  /* pairs */
+  const pairs=[];
+  for(const run of runs){const r0=new Date(run+":00Z").getTime();
+    for(const m of MODELS){const blk=FC[run+"|"+m];if(!blk)continue;
+      for(const st of SITES){const h=blk[st];if(!h)continue;
+        h.time.forEach((tt,i)=>{const vt=new Date(tt+":00Z").getTime(),lead=(vt-r0)/HOUR;if(lead<1||lead>48)return;const ob=hourly[st][vt];if(!ob)return;
+          let td=h.dew_point_2m?h.dew_point_2m[i]:null;if(td==null)td=dewFromRH(h.temperature_2m[i],h.relative_humidity_2m?h.relative_humidity_2m[i]:null);
+          pairs.push({run,m,st,lead,vt,f:{T:h.temperature_2m[i],Td:td,W:h.wind_speed_10m?h.wind_speed_10m[i]:null},o:ob})})}}}
+  const carry={},v={};
+  for(const vr of ["T","Td","W"]){
+    const have=new Map();for(const p of pairs){if(p.f[vr]==null||p.o[vr]==null)continue;const k=p.run+"|"+p.st+"|"+p.vt;if(!have.has(k))have.set(k,new Set());have.get(k).add(p.m)}
+    const tally={};have.forEach(s=>s.forEach(m=>tally[m]=(tally[m]||0)+1));
+    const car=MODELS.filter(m=>(tally[m]||0)>0.5*have.size);carry[vr]=car;
+    const keep=new Set();have.forEach((s,k)=>{if(car.every(m=>s.has(m)))keep.add(k)});
+    const E=pairs.filter(p=>keep.has(p.run+"|"+p.st+"|"+p.vt)&&car.includes(p.m)&&p.f[vr]!=null).map(p=>({m:p.m,st:p.st,run:p.run,lead:p.lead,e:p.f[vr]-p.o[vr]}));
+    const g=pred=>{const o={};for(const m of MODELS)o[m]=stats(E.filter(x=>x.m===m&&pred(x)).map(x=>x.e));return o};
+    v[vr]={cases:keep.size,overall:g(()=>true),day1:g(x=>x.lead<=24),day2:g(x=>x.lead>24),
+      station:Object.fromEntries(SITES.map(s=>[s,g(x=>x.st===s)])),run:Object.fromEntries(runs.map(r=>[r,g(x=>x.run===r)]))};
+  }
+
+  /* daily highs/lows: climate day = midnight–midnight local standard time (05Z–05Z) */
+  const win=d=>{const s=new Date(d+"T05:00:00Z").getTime();return [s,s+24*HOUR]};
+  const dayset=new Set();
+  for(const run of runs){const r0=new Date(run+":00Z").getTime();
+    for(let k=-1;k<=3;k++){const d=new Date(r0+k*24*HOUR).toISOString().slice(0,10);const [s,e]=win(d);if(s>=r0&&e<=r0+48*HOUR&&e<=now.getTime())dayset.add(d)}}
+  const days=[...dayset].sort();
+  progress("Pulling NWS climate reports…");
+  const cli={};
+  if(days.length){
+    const lo=new Date(days[0]+"T00:00:00Z").getTime(),hi=new Date(days[days.length-1]+"T00:00:00Z").getTime()+3*24*HOUR;
+    await pool(Object.values(CLI_ID),3,async id=>{
+      try{const j=await getJSON(`https://api.weather.gov/products/types/CLI/locations/${id}`);
+        const items=(j["@graph"]||[]).filter(x=>{const t=new Date(x.issuanceTime).getTime();return t>=lo&&t<=hi}).sort((a,b)=>a.issuanceTime<b.issuanceTime?-1:1);
+        for(const it of items){const p=await getJSON(it["@id"]);const txt=p.productText||"";
+          const m=txt.match(/CLIMATE SUMMARY FOR (\w+) (\d+) (\d{4})/);const parts=txt.split("TEMPERATURE");
+          if(!m||parts.length<2||!parts[1].slice(0,120).includes("YESTERDAY"))continue;
+          const d=`${m[3]}-${String(MON[m[1]]).padStart(2,"0")}-${String(+m[2]).padStart(2,"0")}`;
+          const mx=txt.match(/MAXIMUM\s+(-?\d+)/),mn=txt.match(/MINIMUM\s+(-?\d+)/),pr=txt.match(/PRECIPITATION \(IN\)\s+YESTERDAY\s+([\dT.]+)/);
+          if(mx&&mn)cli[id+"|"+d]={max:+mx[1],min:+mn[1],pcp:pr?pr[1]:null}}
+      }catch(e){/* site falls back to ASOS obs */}
+    });
+  }
+  const dobs={};
+  for(const st of SITES)for(const d of days){const [s,e]=win(d);const c=CLI_ID[st]&&cli[CLI_ID[st]+"|"+d];
+    if(c){dobs[st+"|"+d]={max:c.max,min:c.min,src:"NWS climate report",pcp:c.pcp};continue}
+    const vals=OBS[st].filter(r=>r.temp_c!=null).map(r=>[new Date(r.t).getTime(),c2f(r.temp_c)]).filter(([t])=>t>=s&&t<e).map(x=>x[1]);
+    if(vals.length>40)dobs[st+"|"+d]={max:Math.round(Math.max(...vals)),min:Math.round(Math.min(...vals)),src:"ASOS obs",pcp:null}}
+  const dp=[];
+  for(const run of runs){const r0=new Date(run+":00Z").getTime();
+    for(const d of days){const [s,e]=win(d);if(s<r0||e>r0+48*HOUR)continue;
+      for(const m of MODELS){const blk=FC[run+"|"+m];if(!blk)continue;
+        for(const st of SITES){const h=blk[st],o=dobs[st+"|"+d];if(!h||!o)continue;
+          const vals=h.time.map((tt,i)=>[new Date(tt+":00Z").getTime(),h.temperature_2m[i]]).filter(([t,x])=>x!=null&&t>=s&&t<=e).map(x=>x[1]);
+          if(vals.length<20)continue;dp.push({run,d,m,st,fmax:Math.max(...vals),fmin:Math.min(...vals),omax:o.max,omin:o.min})}}}}
+  const cnt={};dp.forEach(p=>{const k=p.run+"|"+p.d+"|"+p.st;cnt[k]=(cnt[k]||0)+1});
+  const P=dp.filter(p=>cnt[p.run+"|"+p.d+"|"+p.st]===MODELS.length);
+  const dstat=f=>Object.fromEntries(MODELS.map(m=>[m,stats(P.filter(p=>p.m===m).flatMap(f))]));
+  const daily={cases:Object.values(cnt).filter(c=>c===MODELS.length).length,runs:[...new Set(P.map(p=>p.run))].sort(),days,
+    both:dstat(p=>[p.fmax-p.omax,p.fmin-p.omin]),max:dstat(p=>[p.fmax-p.omax]),min:dstat(p=>[p.fmin-p.omin]),
+    station:Object.fromEntries(SITES.map(s=>[s,Object.fromEntries(MODELS.map(m=>[m,stats(P.filter(p=>p.m===m&&p.st===s).flatMap(p=>[p.fmax-p.omax,p.fmin-p.omin]))]))])),obs:dobs};
+  const missing=jobs.filter(([r,m])=>!FC[r+"|"+m]).map(([r,m])=>`${NAME[m]} ${r}`);
+  return {meta,runs,obs_hours:Object.fromEntries(SITES.map(s=>[s,Object.keys(hourly[s]).length])),carry,v,daily,merged,missing,updated:now.toISOString()};
+}
+
+/* ================= rendering ================= */
+let D=null,locVar="T",runVar="T",chart=null;
+const isDark=()=>{const t=document.documentElement.getAttribute("data-theme");if(t)return t==="dark";try{return matchMedia("(prefers-color-scheme: dark)").matches}catch(e){return false}};
+const colorOf=m=>`hsl(${Math.round((ORDER.indexOf(m)*137.508+205)%360)} ${isDark()?68:60}% ${isDark()?66:41}%)`;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const runLbl=r=>{const d=new Date(r+":00Z");return `${String(d.getUTCHours()).padStart(2,"0")}Z ${d.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
+const dayLbl=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+const f2=x=>x==null?"—":x.toFixed(2);
+const sb=x=>x==null?"—":(x>0?"+":x<0?"−":"")+Math.abs(x).toFixed(1);
+const bcls=x=>x==null||Math.abs(x)<0.5?"":x>0?"b-warm":"b-cool";
+const models=()=>ORDER.filter(m=>D.v.T.overall[m]!==undefined);
+const sw=m=>`<span class="sw" style="background:${colorOf(m)}"></span>`;
+const EL=()=>[
+  {id:"T",label:"Temperature",unit:"°",get:m=>D.v.T.overall[m]},
+  {id:"Td",label:"Dew point",unit:"°",get:m=>D.v.Td.overall[m]},
+  {id:"W",label:"Wind speed",unit:" mph",get:m=>D.v.W.overall[m]},
+  {id:"HL",label:"Daily high & low",unit:"°",get:m=>D.daily.both[m]}];
+const ranked=get=>models().filter(m=>get(m)).sort((a,b)=>get(a).mae-get(b).mae);
+
+function renderHeader(){
+  const M=models();const days=D.daily.days||[];
+  const pc=Object.values(D.daily.obs||{}).filter(o=>o.pcp!=null);
+  const wet=pc.filter(o=>o.pcp==="T"||parseFloat(o.pcp)>0);
+  $("scope").textContent=`Which forecast model came closest to what actually happened, scored on the last six 00Z and 12Z runs (${runLbl(D.runs[0])} to ${runLbl(D.runs[D.runs.length-1])}) at 11 ASOS sites. Hourly temperature, dew point and wind are checked against NWS observations. Daily highs and lows are checked against the official NWS climate reports.`;
+  const chips=[["6 runs","00Z/12Z"],["11 sites","CT + nearby"],[`${M.length} models`,D.merged.length?`${D.merged.length+1} feeds merged`:""],["Leads 6–48 h",""],
+    [`${D.v.T.cases.toLocaleString()} matched hours`,"temperature"],[`${D.daily.cases} high/low cases`,days.length?days.map(dayLbl).join(", "):"none complete"],
+    pc.length?(wet.length?[`Rain or trace on ${wet.length} site-days`,"rain not scored"]:["Dry pattern",`0.00" at every climate site`]):null].filter(Boolean);
+  $("chips").innerHTML="";chips.forEach(([a,b])=>{const s=document.createElement("span");s.className="chip";s.textContent=b?`${a} · ${b}`:a;$("chips").appendChild(s)});
+  const t=new Date(D.updated);
+  $("stamp").textContent=`Scores as of ${t.toLocaleDateString("en-US",{month:"short",day:"numeric"})}, ${t.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`;
+}
+function renderTiles(){
+  $("tiles").innerHTML="";
+  EL().forEach(e=>{const r=ranked(e.get);const t=document.createElement("div");t.className="tile";
+    if(!r.length){t.innerHTML=`<div class="k">${e.label}</div><div class="r">Not enough data yet.</div>`;$("tiles").appendChild(t);return}
+    const w=r[0],s=e.get(w),z=r[r.length-1];
+    t.innerHTML=`<div class="k">${e.label}</div><div class="w">${sw(w)}${NAME[w]}</div>
+    <div class="n">MAE ${s.mae.toFixed(2)}${e.unit} · bias ${sb(s.bias)}</div>
+    <div class="r">${r[1]?`Next: ${NAME[r[1]]} ${e.get(r[1]).mae.toFixed(2)} · `:""}Worst: ${NAME[z]} ${e.get(z).mae.toFixed(2)}</div>`;
+    $("tiles").appendChild(t)});
+}
+function renderLead(){
+  const cols=[["T","mae"],["T","bias"],["Td","mae"],["Td","bias"],["W","mae"],["W","bias"],["HL","mae"],["HI","bias"],["LO","bias"]];
+  const val=(m,[v,k])=>{const s=v==="HL"?D.daily.both[m]:v==="HI"?D.daily.max[m]:v==="LO"?D.daily.min[m]:D.v[v].overall[m];return s?s[k]:null};
+  const M=models();
+  const best=cols.map(c=>{if(c[1]!=="mae")return null;const xs=M.map(m=>val(m,c)).filter(x=>x!=null);return xs.length?Math.min(...xs):null});
+  const ms=[...M].sort((a,b)=>(val(a,cols[0])??99)-(val(b,cols[0])??99));
+  $("lead").innerHTML=`<thead><tr><th></th><th class="grp" colspan="2">Temperature °F</th><th class="grp" colspan="2">Dew point °F</th><th class="grp" colspan="2">Wind mph</th><th class="grp" colspan="3">Daily high / low °F</th></tr>
+  <tr><th>Model</th><th>MAE</th><th>Bias</th><th>MAE</th><th>Bias</th><th>MAE</th><th>Bias</th><th>MAE</th><th>High bias</th><th>Low bias</th></tr></thead><tbody>`+
+  ms.map((m,i)=>`<tr><td><span class="rank">${i+1}</span><span class="mn">${sw(m)}${NAME[m]}</span></td>`+
+    cols.map((c,j)=>{const x=val(m,c);if(x==null)return `<td class="num na">n/a</td>`;
+      return c[1]==="mae"?`<td class="num${x===best[j]?" best":""}">${f2(x)}</td>`:`<td class="num ${bcls(x)}">${sb(x)}</td>`}).join("")+`</tr>`).join("")+`</tbody>`;
+}
+const LT=[{id:"T",label:"Temperature"},{id:"Td",label:"Dew point"},{id:"W",label:"Wind speed"},{id:"HL",label:"Daily high & low"}];
+function tabs(box,list,cur,on){box.innerHTML="";list.forEach(t=>{const b=document.createElement("button");b.className="tab";b.type="button";b.setAttribute("role","tab");b.id=box.id+"_"+t.id;b.textContent=t.label;b.setAttribute("aria-selected",t.id===cur);b.addEventListener("click",()=>{box.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x===b));on(t.id)});box.appendChild(b)})}
+function renderMatrix(){
+  const src=locVar==="HL"?D.daily.station:D.v[locVar].station;
+  const ms=models().filter(m=>locVar==="HL"||D.carry[locVar].includes(m));
+  $("locSub").textContent=locVar==="HL"?"MAE of the daily high and low combined, per site, from the runs that covered a full climate day. Only Hartford-Bradley, Bridgeport and Providence have an NWS climate report; the other sites' highs and lows come from the ASOS readings. Each site has only a handful of high/low pairs per model, so treat single-site differences under 1° as a tie.":
+    "MAE per site across all six runs. The cell shading runs from the site's best model (green) to its worst (red).";
+  const wins={};ms.forEach(m=>wins[m]=0);
+  const rows=SITES.map(s=>{
+    const vals=ms.map(m=>src[s]&&src[s][m]?src[s][m].mae:null);const ok=vals.filter(x=>x!=null);
+    if(!ok.length)return `<tr><td>${SITE[s]} <span class="na">(${s})</span></td>${ms.map(()=>`<td class="num na">—</td>`).join("")}<td class="na">no data</td></tr>`;
+    const lo=Math.min(...ok),hi=Math.max(...ok);const bi=vals.indexOf(lo);wins[ms[bi]]++;
+    return `<tr><td>${SITE[s]} <span class="na">(${s})</span></td>`+vals.map((x,i)=>{if(x==null)return `<td class="num na">—</td>`;
+      const t=hi>lo?(x-lo)/(hi-lo):0;const col=t<.5?`color-mix(in srgb, var(--good) ${Math.round((.5-t)*44)}%, transparent)`:`color-mix(in srgb, var(--bad) ${Math.round((t-.5)*44)}%, transparent)`;
+      return `<td class="num${i===bi?" best":""}" style="background:${col}">${x.toFixed(2)}</td>`}).join("")+
+      `<td><span class="mn">${sw(ms[bi])}${NAME[ms[bi]]}</span></td></tr>`});
+  const mx=Math.max(...Object.values(wins));
+  $("matrix").innerHTML=`<thead><tr><th>Site</th>${ms.map(m=>`<th title="${NAME[m]}"><span class="sw" style="background:${colorOf(m)};margin-right:5px"></span>${SHORT(m)}</th>`).join("")}<th>Best</th></tr></thead><tbody>${rows.join("")}</tbody>
+  <tfoot><tr><td class="na">Sites won</td>${ms.map(m=>`<td class="num${wins[m]===mx&&mx>0?" best":""}">${wins[m]}</td>`).join("")}<td></td></tr></tfoot>`;
+}
+function renderRunChart(){
+  const ms=models().filter(m=>D.carry[runVar].includes(m));
+  if(!window.Chart){$("chartbox").innerHTML=`<p class="sub">The chart library didn't load. Reload the page to see this chart.</p>`;return}
+  const unit=runVar==="W"?"mph":"°F",muted=css("--muted"),line=css("--line");
+  const lead2=ranked(m=>D.v.T.overall[m]).slice(0,2);
+  const ds=ms.map(m=>({label:NAME[m],data:D.runs.map(r=>D.v[runVar].run[r][m]?D.v[runVar].run[r][m].mae:null),borderColor:colorOf(m),backgroundColor:colorOf(m),borderWidth:lead2.includes(m)?3:1.5,pointRadius:3,tension:.2}));
+  if(chart)chart.destroy();
+  chart=new Chart($("runChart"),{type:"line",data:{labels:D.runs.map(runLbl),datasets:ds},options:{responsive:true,maintainAspectRatio:false,animation:false,
+    interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{itemSort:(a,b)=>a.parsed.y-b.parsed.y,callbacks:{label:i=>`${i.dataset.label}: ${i.parsed.y.toFixed(2)} ${unit}`}}},
+    scales:{x:{ticks:{color:muted,font:{family:css("--mono"),size:11}},grid:{display:false}},
+      y:{beginAtZero:true,ticks:{color:muted,font:{family:css("--mono"),size:11}},grid:{color:line},title:{display:true,text:`MAE (${unit})`,color:muted}}}}});
+  $("runLegend").innerHTML=ms.map(m=>`<span>${sw(m)}${NAME[m]}</span>`).join("");
+}
+function renderFindings(){
+  const M=models(),T=D.v.T,F=[];
+  const rT=ranked(m=>T.overall[m]);
+  if(rT.length){const w=rT[0];
+    const siteW=SITES.filter(s=>{const x=T.station[s];const r=M.filter(m=>x[m]).sort((a,b)=>x[a].mae-x[b].mae);return r[0]===w}).length;
+    const runW=D.runs.filter(r=>{const x=T.run[r];const k=M.filter(m=>x[m]).sort((a,b)=>x[a].mae-x[b].mae);return k[0]===w}).length;
+    F.push(`<b>${NAME[w]} had the smallest hourly temperature error</b> (${T.overall[w].mae.toFixed(2)}° MAE, bias ${sb(T.overall[w].bias)}°). It was best at ${siteW} of 11 sites and won ${runW} of ${D.runs.length} runs.${w==="ncep_nbm_conus"?" That fits what it is: a bias-corrected blend of many models.":""}`)}
+  /* best single model (not a blend): average rank across temperature, dew point and daily high/low */
+  const raw=M.filter(m=>m!=="ncep_nbm_conus"&&m!=="ncep_hgefs025_ensemble_mean");
+  const els=[["T",m=>T.overall[m]],["Td",m=>D.v.Td.overall[m]],["HL",m=>D.daily.both[m]]];
+  const rk=m=>{let s=0,n=0;for(const [,g] of els){const r=ranked(g);const i=r.indexOf(m);if(i>=0){s+=i;n++}}return n?s/n:99};
+  const bestRaw=[...raw].sort((a,b)=>rk(a)-rk(b))[0];
+  if(bestRaw){const b=bestRaw,pos=g=>{const r=ranked(g);const i=r.indexOf(b);return i<0?null:i+1};
+    const ord=n=>n==null?"not scored":["first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth"][n-1];
+    F.push(`<b>${NAME[b]} was the best single model</b>, not counting the NBM and ensemble-mean blends. It placed ${ord(pos(els[0][1]))} on hourly temperature${T.overall[b]?` (${T.overall[b].mae.toFixed(2)}°)`:""}, ${ord(pos(els[1][1]))} on dew point${D.v.Td.overall[b]?` (${D.v.Td.overall[b].mae.toFixed(2)}°)`:""} and ${ord(pos(els[2][1]))} on official daily highs and lows${D.daily.both[b]?` (${D.daily.both[b].mae.toFixed(2)}°)`:""}.`)}
+  const lo=M.map(m=>D.daily.min[m]).filter(Boolean).map(s=>s.bias),hi=M.map(m=>D.daily.max[m]).filter(Boolean).map(s=>s.bias);
+  if(lo.length){const allWarm=lo.every(x=>x>0),allCool=hi.every(x=>x<0);
+    F.push(allWarm&&allCool?`<b>Every model was too warm on the overnight lows</b> (${sb(Math.min(...lo))}° to ${sb(Math.max(...lo))}°) <b>and too cool on the afternoon highs</b> (${sb(Math.max(...hi))}° to ${sb(Math.min(...hi))}°). That is the usual signature of clear, calm nights, when stations cool off faster than a grid cell. Part of the high bias also comes from scoring hourly forecast values against the true peak in the climate report.`:
+      `<b>Daily bias:</b> lows ran ${sb(Math.min(...lo))}° to ${sb(Math.max(...lo))}° and highs ${sb(Math.min(...hi))}° to ${sb(Math.max(...hi))}° across the models (+ means too warm).`)}
+  const rTd=ranked(m=>D.v.Td.overall[m]);
+  if(rTd.length>1){const z=rTd[rTd.length-1],bz=D.v.Td.overall[z].bias;
+    F.push(`<b>${NAME[z]} had the largest dew point error</b> (${D.v.Td.overall[z].mae.toFixed(2)}°, bias ${sb(bz)}°${Math.abs(bz)>=1?`, running ${bz<0?"too dry":"too moist"}`:""}). AIGFS and HGEFS don't output dew point, so they aren't scored on it.`)}
+  if(D.merged.length)F.push(`<b>${D.merged.map(m=>NAME[m]).join(" and ")} returned exactly the HRRR numbers</b> for these first 48 hours, so ${D.merged.length>1?"they're":"it's"} folded into the HRRR row.`);
+  if(T.overall.ecmwf_ifs&&T.overall.ecmwf_ifs025){const a=T.overall.ecmwf_ifs.mae,b=T.overall.ecmwf_ifs025.mae;
+    F.push(Math.abs(a-b)<0.1?`<b>The ECMWF IFS 9 km and 0.25° scored about the same</b> on temperature (${a.toFixed(2)}° vs ${b.toFixed(2)}°).`:
+      a<b?`<b>The ECMWF IFS 9 km beat the 0.25° IFS</b> on temperature (${a.toFixed(2)}° vs ${b.toFixed(2)}°).`:`<b>The ECMWF IFS 9 km didn't beat the 0.25° IFS</b> on temperature (${a.toFixed(2)}° vs ${b.toFixed(2)}°).`)}
+  const W=M.map(m=>D.v.W.overall[m]).filter(Boolean).map(s=>s.mae);
+  if(W.length){const wl=ranked(m=>D.v.W.overall[m])[0];F.push(`<b>Wind was ${Math.max(...W)-Math.min(...W)<0.4?"close":"spread out"}:</b> every model fell between ${Math.min(...W).toFixed(2)} and ${Math.max(...W).toFixed(2)} mph MAE. ${NAME[wl]} was lowest, with a bias of ${sb(D.v.W.overall[wl].bias)} mph.`)}
+  const bst=s=>{const xs=M.map(m=>T.station[s][m]).filter(Boolean).map(x=>x.mae);return xs.length?Math.min(...xs):null};
+  const st=SITES.filter(s=>bst(s)!=null).sort((a,b)=>bst(b)-bst(a));
+  if(st.length>3)F.push(`<b>${SITE[st[0]]} and ${SITE[st[1]]} were the hardest sites</b> for temperature: even the best model there missed by ${bst(st[0]).toFixed(1)}° and ${bst(st[1]).toFixed(1)}° on average. ${SITE[st[st.length-1]]} and ${SITE[st[st.length-2]]} were the easiest (${bst(st[st.length-1]).toFixed(1)}° and ${bst(st[st.length-2]).toFixed(1)}°).`);
+  $("find").innerHTML=F.map(x=>`<li>${x}</li>`).join("");
+}
+function renderMethod(){
+  const days=D.daily.days||[];
+  $("method").innerHTML=`
+<p><b>Runs.</b> The six most recent 00Z and 12Z cycles that had at least a day of verifying data: ${D.runs.map(runLbl).join(", ")}. Each run's own forecast was pulled from Open-Meteo's single-run archive, so this scores what each model actually said at the time, not a later run.${D.missing&&D.missing.length?` Not available in the archive for this window: ${D.missing.join(", ")}.`:""}</p>
+<p><b>Hourly scoring.</b> Forecasts at each ASOS station's own coordinates, lead times 6–48 h, were matched to the observation nearest the top of each hour. The hourly METAR was preferred, with the 5-minute ASOS reading as a fallback. Leads 1–5 are left out because AIGFS and HGEFS start at hour 6. Each model is scored on the same matched hours. AIGFS and HGEFS don't output dew point, so they're left out of that element.</p>
+<p><b>Daily highs and lows.</b> These come from the NWS climate reports (Hartford-Bradley, Bridgeport, Providence) for ${days.length?"the climate days "+days.map(dayLbl).join(", "):"no complete climate days yet"} (midnight to midnight local standard time). The forecast high and low are the max and min of each run's hourly values over that day. Only runs that covered a full climate day within 48 hours count here${D.daily.runs.length?` (${D.daily.runs.map(runLbl).join(", ")})`:""}.</p>
+<p><b>Limits.</b> Six runs is about three and a half days, which usually means one or two weather regimes. Treat the ranking as "best in this pattern", not a season-long verdict. Rain and snow aren't scored. Hourly temperature differences under about 0.2° between models aren't meaningful at this sample size.</p>`;
+}
+function renderAll(){renderHeader();renderTiles();renderLead();renderMatrix();renderRunChart();renderFindings();renderMethod()}
+
+/* ================= update button ================= */
+async function update(){
+  const btn=$("updBtn"),msg=$("updMsg");
+  btn.disabled=true;msg.hidden=false;msg.className="msg";
+  const progress=t=>{msg.textContent=t};
+  try{
+    progress("Checking the weather services…");
+    await getJSON(`https://single-runs-api.open-meteo.com/v1/forecast?latitude=41.7658&longitude=-72.6734&hourly=temperature_2m&models=ncep_nbm_conus&forecast_hours=1&run=${iso(new Date(Math.floor((Date.now()-24*HOUR)/(12*HOUR))*12*HOUR))}`,3);
+  }catch(e){
+    msg.className="msg err";
+    msg.textContent="This copy of the page can't reach the weather services. The page published on claude.ai isn't allowed to make outside requests. Download model-verification.html, open it in Chrome, Safari or Edge, and press Update there.";
+    btn.disabled=false;return;
+  }
+  try{
+    const res=await computeScores(D.meta,progress);
+    if(!res.v.T.cases)throw new Error("No matching observations came back. The NWS API may be down. Try again in a few minutes.");
+    D=res;store.set(res);renderAll();
+    msg.textContent=`Updated: runs ${runLbl(res.runs[0])} to ${runLbl(res.runs[res.runs.length-1])}, ${res.v.T.cases.toLocaleString()} matched hours.${res.missing.length?` ${res.missing.length} model runs weren't in the archive and were skipped.`:""}`;
+  }catch(e){msg.className="msg err";msg.textContent="The update stopped partway: "+(e.message||e)+". The scores shown are from the last good run."}
+  btn.disabled=false;
+}
+$("updBtn").addEventListener("click",update);
+
+/* ================= boot ================= */
+BAKED.merged=BAKED.merged||["best_match","ncep_gfs_seamless"];BAKED.missing=BAKED.missing||[];BAKED.updated=BAKED.updated||"2026-12-03T00:00:00Z";
+const saved=store.get();
+D=saved&&saved.updated>BAKED.updated&&saved.v?saved:BAKED;
+tabs($("locTabs"),LT,locVar,v=>{locVar=v;renderMatrix()});
+tabs($("runTabs"),LT.slice(0,3),runVar,v=>{runVar=v;renderRunChart()});
+renderAll();
+const redraw=()=>{renderTiles();renderLead();renderMatrix();renderRunChart()};
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",redraw)}catch(e){}
+new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+})();
+</script>
