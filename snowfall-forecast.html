@@ -55,8 +55,8 @@ button{font:inherit;font-weight:600;font-size:.9rem;border-radius:6px;padding:8p
 button.ghost{background:transparent;color:var(--accent)}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px}
-#sgType,#sgNbmVar{flex-wrap:wrap;border-radius:16px;max-width:100%}
-#sgType button,#sgNbmVar button{white-space:nowrap}
+#sgType,#sgNbmVar,#sgNbmSpan{flex-wrap:wrap;border-radius:16px;max-width:100%}
+#sgType button,#sgNbmVar button,#sgNbmSpan button{white-space:nowrap}
 .seg button{background:transparent;border:0;color:var(--muted);font-size:.8rem;padding:5px 12px;border-radius:999px}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .msg{font-size:.85rem;color:var(--muted);margin:6px 0 0} .msg.err{color:var(--bad)}
@@ -237,6 +237,7 @@ a{color:var(--accent)}
       </span>
       <span id="sgNbmCtl" class="sg-group" hidden>
         <span class="seg" role="group" aria-label="NBM map shows" id="sgNbmVar"><button type="button" data-v="nbm">NBM snowfall</button><button type="button" data-v="p1">Chance of 1"+</button><button type="button" data-v="p2">Chance of 2"+</button><button type="button" data-v="p3">Chance of 3"+</button></span>
+        <span class="seg" role="group" aria-label="NBM time span" id="sgNbmSpan"><button type="button" data-v="days">Event days</button><button type="button" data-v="24">Next 24 hrs</button><button type="button" data-v="48">Next 48 hrs</button><button type="button" data-v="72">Next 72 hrs</button></span>
         <button class="ghost" type="button" id="sgNbmLoad">Load high-res data</button>
       </span>
       <span id="sgBlendCtl" class="sg-group" hidden>
@@ -993,9 +994,9 @@ const FMT={
 const IMG={};
 const imgReady=Promise.all(Object.entries(WI_ASSETS).map(([k,src])=>new Promise(r=>{const im=new Image();im.onload=()=>{IMG[k]=im;r()};im.onerror=()=>r();im.src=src})));
 const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([600,700,800].map(w=>document.fonts.load(`${w} 40px Montserrat`))).catch(()=>{}):Promise.resolve();
-let SG=Object.assign({basis:"ground",type:"odds",mapVar:"amount",blendFill:"blend",blendLevel:"50",westVar:"mean",nbmVar:"nbm"},store.get("sf_social",{}));
+let SG=Object.assign({basis:"ground",type:"odds",mapVar:"amount",blendFill:"blend",blendLevel:"50",westVar:"mean",nbmVar:"nbm",nbmSpan:"days"},store.get("sf_social",{}));
 Object.assign(SG,{alert:false,headline:"",eyebrow:"",timing:""}); /* text overrides and alerts are per run, never carried over */
-const saveSG=()=>store.set("sf_social",{basis:SG.basis,type:SG.type,mapVar:SG.mapVar,blendFill:SG.blendFill,blendLevel:SG.blendLevel,westVar:SG.westVar,nbmVar:SG.nbmVar});
+const saveSG=()=>store.set("sf_social",{basis:SG.basis,type:SG.type,mapVar:SG.mapVar,blendFill:SG.blendFill,blendLevel:SG.blendLevel,westVar:SG.westVar,nbmVar:SG.nbmVar,nbmSpan:SG.nbmSpan});
 
 /* ---- content ---- */
 const hr12=h=>h===0?"MIDNIGHT":h===12?"NOON":h<12?h+"AM":(h-12)+"PM";
@@ -1299,7 +1300,7 @@ function renderSocial(){
   if(!$("sgTV")||!$("sgTV").getContext||!S.R)return;
   document.querySelectorAll("#sgType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===SG.type));
   $("sgOddsCtl").hidden=SG.type!=="odds";$("sgMapCtl").hidden=SG.type!=="map";$("sgBlendCtl").hidden=SG.type!=="blend";$("sgCountLbl").hidden=SG.type==="blend"||SG.type==="west";
-  $("sgWestCtl").hidden=SG.type!=="west";$("sgNbmCtl").hidden=SG.type!=="nbm";document.querySelectorAll("#sgNbmVar button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===(SG.nbmVar||"nbm")));$("sgAlertLbl").hidden=SG.type==="west";if(SG.type==="nbm")$("sgCountLbl").hidden=true;
+  $("sgWestCtl").hidden=SG.type!=="west";$("sgNbmCtl").hidden=SG.type!=="nbm";document.querySelectorAll("#sgNbmVar button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===(SG.nbmVar||"nbm")));document.querySelectorAll("#sgNbmSpan button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===(SG.nbmSpan||"days")));$("sgAlertLbl").hidden=SG.type==="west";if(SG.type==="nbm")$("sgCountLbl").hidden=true;
   if(SG.type==="west"&&!WEST.tried&&S.source==="live")loadWest();if(SG.type==="nbm")nbmStart();
   if(SG.type==="west")$("sgWestLoad").disabled=WEST.loading;if(SG.type==="nbm")$("sgNbmLoad").disabled=WEST.loading;
   let C=null;
@@ -1332,7 +1333,7 @@ async function savePng(F){
   const blob=await new Promise(r=>cv.toBlob(r,"image/png"));if(!blob){msg.className="msg err";msg.textContent="Couldn't render the image.";return}
   const d=new Date(),stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
   const place=SG.type==="odds"?cityName().toLowerCase().replace(/[^a-z0-9]+/g,"-"):SG.type==="west"?"ct-close-up":"connecticut";
-  const name=`snow-${SG.type==="west"?(SG.westVar==="prob"?"chance":"amount"):{odds:"chances",map:"map",blend:"blend-map",bb:"boom-or-bust",nbm:"nbm-"+(SG.nbmVar||"nbm")}[SG.type]}-${place}-${F.tag}-${stamp}.png`;
+  const name=`snow-${SG.type==="west"?(SG.westVar==="prob"?"chance":"amount"):{odds:"chances",map:"map",blend:"blend-map",bb:"boom-or-bust",nbm:"nbm-"+(SG.nbmVar||"nbm")+(SG.nbmSpan&&SG.nbmSpan!=="days"?"-"+SG.nbmSpan+"h":"")}[SG.type]}-${place}-${F.tag}-${stamp}.png`;
   let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){dl=null}
   if(dl){try{await dl.save({filename:name,data:blob});msg.textContent=`Saved ${name}`}
     catch(e){if(e&&e.code==="declined")msg.textContent="Save cancelled.";else{msg.className="msg err";msg.textContent="Saving isn't available in this view. Open the saved copy of this page in your browser to save PNGs."}}return}
@@ -1346,6 +1347,7 @@ async function savePng(F){
   $("sgWestVar").addEventListener("change",()=>{SG.westVar=$("sgWestVar").value;saveSG();renderSocial()});
   $("sgWestLoad").addEventListener("click",loadWest);
   document.querySelectorAll("#sgNbmVar button").forEach(b=>b.addEventListener("click",()=>{SG.nbmVar=b.dataset.v;saveSG();renderSocial()}));
+  document.querySelectorAll("#sgNbmSpan button").forEach(b=>b.addEventListener("click",()=>{SG.nbmSpan=b.dataset.v;saveSG();renderSocial()}));
   $("sgNbmLoad").addEventListener("click",loadWest);
   $("sgFill").addEventListener("change",()=>{SG.blendFill=$("sgFill").value;saveSG();renderSocial()});
   $("sgLevel").addEventListener("change",()=>{SG.blendLevel=$("sgLevel").value;saveSG();renderSocial()});
@@ -1572,12 +1574,18 @@ async function loadNbmGrid(){const t=Math.floor(Date.now()/6e5);
 const etMidnight=k=>{const [y,m,d]=k.split("-").map(Number);for(const h of [5,4]){const t=Date.UTC(y,m-1,d,h);
   if(+new Date(t).toLocaleString("en-US",{hour:"numeric",hourCycle:"h23",timeZone:"America/New_York"})===0)return t}return Date.UTC(y,m-1,d,5)};
 const etLabel=t=>new Date(t).toLocaleString("en-US",{weekday:"short",hour:"numeric",timeZone:"America/New_York"}).replace(/ ([AP]M)/,"$1").replace(/^(\w+),? /,"$1 ");
+const nbmHours=()=>{const v=SG.nbmSpan||"days";return v==="days"?0:+v};
 function nbmReal(q){
-  if(!NBMG||S.source!=="live"||!S.days.length)return null;
-  const ws=etMidnight(S.days[S.from].k),nx=new Date(Date.parse(S.days[S.to].k+"T12:00Z")+864e5).toISOString().slice(0,10),we=etMidnight(nx);
-  const per=NBMG.periods.filter(p=>{const m=NBMG.t0+(p.s+p.e)/2*36e5;return m>=ws&&m<we});if(!per.length)return null;
+  if(!NBMG||S.source!=="live")return null;const hrs=nbmHours();let per;
+  if(hrs){/* rolling: the 6-hour period we are in now, and the ones after it */
+    const now=Date.now(),i0=Math.max(0,NBMG.periods.findIndex(p=>NBMG.t0+p.e*36e5>now));per=NBMG.periods.slice(i0,i0+hrs/6);
+    if(per.length<hrs/6||NBMG.t0+per[0].e*36e5<=now)return null}
+  else{if(!S.days.length)return null;
+    const ws=etMidnight(S.days[S.from].k),nx=new Date(Date.parse(S.days[S.to].k+"T12:00Z")+864e5).toISOString().slice(0,10),we=etMidnight(nx);
+    per=NBMG.periods.filter(p=>{const m=NBMG.t0+(p.s+p.e)/2*36e5;return m>=ws&&m<we})}
+  if(!per.length)return null;
   const G=NBMG.grid,N=G.nx*G.ny,a=NBMG.t0+per[0].s*36e5,b=NBMG.t0+per[per.length-1].e*36e5;
-  const out={G,win:`${etLabel(a)}–${etLabel(b)}`,full:a<=ws+36e5*3&&b>=we-36e5*3};
+  const out={G,win:`${etLabel(a)}–${etLabel(b)}`};
   if(!q){const f=new Float64Array(N);per.forEach(p=>{if(p.det)for(let i=0;i<N;i++)f[i]+=p.det[i]/100});out.field=f;return out}
   /* chance of q" or more: add each period's percentiles (a storm's periods tend to run high or low together), then read off where the total crosses q" */
   const pp=per.filter(p=>"pct" in p);if(!pp.length)return null;
@@ -1594,7 +1602,8 @@ let NBM_CT=null;const inCT=(lon,lat)=>{if(!window.d3)return true;NBM_CT=NBM_CT||
 let NBM_IN=null;const nbmInside=()=>NBM_IN||(NBM_IN=WFINE.map(p=>inCT(p.lon,p.lat)));
 function nbmContent(){
   const v=SG.nbmVar||"nbm",isProb=v!=="nbm",q=isProb?+v.slice(1):0;
-  const real=nbmReal(q);let fields=null;
+  const real=nbmReal(q),hrs=nbmHours();let fields=null;
+  if(!real&&hrs)return null;
   if(!real){if(S.source==="live"&&!WEST.det&&!WEST.ens){nbmNeedWest();return null}fields=westFields();if(!fields)return null}
   let G,field,pts;
   if(real){G=real.G;field=real.field;pts=gridPts(G)}
@@ -1604,7 +1613,7 @@ function nbmContent(){
   pts.forEach(p=>{if(!p.in)return;const x=field[p.k];if(x>mx){mx=x;mp=p}if(NBM_NWHILLS(p.lon,p.lat)&&x>nw)nw=x});
   const big=!isProb&&mx>=4,scale=isProb?NBM_PROB:big?NBM_SNOW_BIG:NBM_SNOW;
   const near=!mp?"":(()=>{let b=null,bd=1e9;NBM_NAMES.forEach(([n,la,lo])=>{const dd=Math.hypot((lo-mp.lon)*0.75,la-mp.lat);if(dd<bd){bd=dd;b=n}});return b})();
-  const hv=at(-72.673,41.766),span=windowSpan(),dry=x=>x<0.05;
+  const hv=at(-72.673,41.766),span=hrs?`NEXT ${hrs} HRS`:windowSpan(),dry=x=>x<0.05;
   const head=isProb?`CHANCE OF ${q}" SNOW`:`${span} SNOWFALL`;
   const strip=isProb?`CONNECTICUT · ${span} · ${q}" OR MORE`:`CONNECTICUT · ${span} · INCHES`;
   let src;
@@ -1694,7 +1703,7 @@ function nbmCard(c,x,y,w,h,cd){c.fillStyle=cd.hi?WI.navy:"#ffffff";c.fillRect(x,
   let sp=Math.round(Math.min(26,h*0.12));fnt(c,600,sp);while(c.measureText(cd.s).width>w-20&&sp>14){sp--;fnt(c,600,sp)}c.fillText(cd.s,x+w/2,y+h*0.8);c.textAlign="left"}
 function drawNbm(c,F){
   const C=nbmContent();
-  if(!C){header(c,F,"SNOWFALL");noData(c,F,S.days.length?"Loading NBM data… or tap Load high-res data.":"Pick the event days above to build the NBM card.");return}
+  if(!C){header(c,F,"SNOWFALL");noData(c,F,nbmHours()?(NBM_DONE?(NBMG?"The saved NBM run doesn't reach that far yet. Pick a shorter span.":"NBM data didn't load. Try again in a minute."):"Loading NBM data…"):S.days.length?"Loading NBM data… or tap Load high-res data.":"Pick the event days above to build the NBM card.");return}
   const M=F.M,w=F.W-2*M;const y0=header(c,F,C.head)+24;
   if(F.tag==="16x9"){
     const mw=1150,rx=M+mw+24,rw=F.W-M-rx;
