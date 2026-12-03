@@ -1300,13 +1300,13 @@ function renderSocial(){
   document.querySelectorAll("#sgType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===SG.type));
   $("sgOddsCtl").hidden=SG.type!=="odds";$("sgMapCtl").hidden=SG.type!=="map";$("sgBlendCtl").hidden=SG.type!=="blend";$("sgCountLbl").hidden=SG.type==="blend"||SG.type==="west";
   $("sgWestCtl").hidden=SG.type!=="west";$("sgNbmCtl").hidden=SG.type!=="nbm";$("sgAlertLbl").hidden=SG.type==="west";if(SG.type==="nbm")$("sgCountLbl").hidden=true;
-  if((SG.type==="west"||SG.type==="nbm")&&!WEST.tried&&S.source==="live")loadWest();
+  if(SG.type==="west"&&!WEST.tried&&S.source==="live")loadWest();if(SG.type==="nbm")nbmStart();
   if(SG.type==="west")$("sgWestLoad").disabled=WEST.loading;if(SG.type==="nbm")$("sgNbmLoad").disabled=WEST.loading;
   let C=null;
   if(SG.type==="odds"){C=oddsContent();if(C){$("sgHead").placeholder=C.auto.headline;$("sgEye").placeholder=C.auto.eyebrow;$("sgTime").placeholder=C.auto.timing||"No timing line"}}
   else if(SG.type==="map")C=mapContent();else if(SG.type==="blend")C=blendContent();else C=bbContent();
   const live=REG.source==="live";
-  $("sgRegion").textContent=(SG.type==="west"||SG.type==="nbm")?WEST.msg:SG.type==="odds"?"":live?`Map and city data: live, ${REG.at.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}${REG.partial?" (some points missing)":""}.`:
+  $("sgRegion").textContent=SG.type==="nbm"?(NBMG?`NOAA NBM data: ${nbmRunLabel(new Date(NBMG.t0))}. Chance maps use NBM odds for about the first 2 days.`:NBM_DONE?"Saved NBM data did not load. "+WEST.msg:"Loading NBM data…"):SG.type==="west"?WEST.msg:SG.type==="odds"?"":live?`Map and city data: live, ${REG.at.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}${REG.partial?" (some points missing)":""}.`:
     "Map and city data: sample storm. Press Fetch models to load Connecticut.";
   const tok=++socialTok;
   Promise.all([imgReady,fontsReady,westImgReady,westFontsReady]).then(()=>{if(tok!==socialTok)return;
@@ -1552,32 +1552,71 @@ const NBM_NAMES=NBM_TOWNS.concat([["Salisbury",41.983,-73.421],["Litchfield",41.
 const NBM_NWHILLS=(lon,lat)=>lon<-72.88&&lat>41.62;
 let nbmRun=null;
 async function loadNbmRun(){try{const j=await (await fetch("https://api.open-meteo.com/data/ncep_nbm_conus/static/meta.json")).json();
-  if(j&&j.last_run_initialisation_time){nbmRun=new Date(j.last_run_initialisation_time*1000);renderSocial()}}catch(e){}}
-const nbmRunLabel=()=>{if(!nbmRun)return "latest run";const h=String(nbmRun.getUTCHours()).padStart(2,"0");
-  return `${h}Z ${nbmRun.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})} run`};
+  if(j&&j.last_run_initialisation_time&&!NBMG){nbmRun=new Date(j.last_run_initialisation_time*1000);renderSocial()}}catch(e){}}
+const nbmRunLabel=(r=nbmRun)=>{if(!r)return "latest run";const h=String(r.getUTCHours()).padStart(2,"0");
+  return `${h}Z ${r.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})} run`};
 function nbmWindow(){const d=S.days;if(!d.length)return "";const a=d[S.from].k,b=d[S.to].k,nx=new Date(b+"T12:00");nx.setDate(nx.getDate()+1);
   const wd=x=>x.toLocaleDateString("en-US",{weekday:"short"});return `${wd(new Date(a+"T12:00"))} 12AM–${wd(nx)} 12AM`}
 const fmtNbm=(v,isProb)=>isProb?`${Math.round(v*20)*5}%`:v<0.05?'0"':v<9.95?(Math.round(v*10)/10).toFixed(1).replace(/\.0$/,"")+'"':Math.round(v)+'"';
+/* real NBM: 6-hour snowfall and its percentiles for CT, saved by the repo's scheduled job (tools/nbm_ct.py) */
+let NBMG=null,NBM_TRIED=false,NBM_DONE=false;
+/* the NBM card's first choice is the saved NBM grid; the Open-Meteo high-res fetch is only the fallback */
+function nbmStart(){if(NBM_TRIED)return;NBM_TRIED=true;loadNbmGrid().finally(()=>{NBM_DONE=true;renderSocial()})}
+function nbmNeedWest(){if(NBM_DONE&&!WEST.tried&&!WEST.loading)setTimeout(()=>{if(!WEST.tried)loadWest()},0)}
+const NBM_URLS=["https://raw.githubusercontent.com/weatherrach-ai/Model-blender-public-/claude/kind-bohr-oy6n1n/nbm/ct.json","nbm/ct.json"];
+async function loadNbmGrid(){const t=Math.floor(Date.now()/6e5);
+  for(const u of NBM_URLS){try{const r=await fetch(u+(u.startsWith("http")?"?t="+t:""),{cache:"no-store"});if(!r.ok)continue;const j=await r.json();
+    if(j&&j.grid&&j.periods){j.t0=Date.parse(j.run);if(!NBMG||j.t0>NBMG.t0){NBMG=j;nbmRun=new Date(j.t0)}break}}catch(e){}}
+  if(NBMG)renderSocial()}
+/* UTC time of midnight Eastern on day key "YYYY-MM-DD" */
+const etMidnight=k=>{const [y,m,d]=k.split("-").map(Number);for(const h of [5,4]){const t=Date.UTC(y,m-1,d,h);
+  if(+new Date(t).toLocaleString("en-US",{hour:"numeric",hourCycle:"h23",timeZone:"America/New_York"})===0)return t}return Date.UTC(y,m-1,d,5)};
+const etLabel=t=>new Date(t).toLocaleString("en-US",{weekday:"short",hour:"numeric",timeZone:"America/New_York"}).replace(/ ([AP]M)/,"$1").replace(/^(\w+),? /,"$1 ");
+function nbmReal(q){
+  if(!NBMG||S.source!=="live"||!S.days.length)return null;
+  const ws=etMidnight(S.days[S.from].k),nx=new Date(Date.parse(S.days[S.to].k+"T12:00Z")+864e5).toISOString().slice(0,10),we=etMidnight(nx);
+  const per=NBMG.periods.filter(p=>{const m=NBMG.t0+(p.s+p.e)/2*36e5;return m>=ws&&m<we});if(!per.length)return null;
+  const G=NBMG.grid,N=G.nx*G.ny,a=NBMG.t0+per[0].s*36e5,b=NBMG.t0+per[per.length-1].e*36e5;
+  const out={G,win:`${etLabel(a)}–${etLabel(b)}`,full:a<=ws+36e5*3&&b>=we-36e5*3};
+  if(!q){const f=new Float64Array(N);per.forEach(p=>{if(p.det)for(let i=0;i<N;i++)f[i]+=p.det[i]/100});out.field=f;return out}
+  /* chance of q" or more: add each period's percentiles (a storm's periods tend to run high or low together), then read off where the total crosses q" */
+  const pp=per.filter(p=>"pct" in p);if(!pp.length)return null;
+  const L=NBMG.pctLevels,T=q*100-2,f=new Float64Array(N),c=new Float64Array(L.length);
+  for(let i=0;i<N;i++){c.fill(0);pp.forEach(p=>{if(p.pct)for(let l=0;l<L.length;l++)c[l]+=p.pct[l][i]});
+    let e=0;if(c[0]>=T)e=1-L[0]/100;else for(let l=1;l<L.length;l++)if(c[l]>=T){const fr=(T-c[l-1])/(c[l]-c[l-1]);e=1-(L[l-1]+fr*(L[l]-L[l-1]))/100;break}
+    f[i]=e}
+  out.field=f;out.oddsTo=pp.length<per.length?etLabel(NBMG.t0+pp[pp.length-1].e*36e5):null;return out}
+const gridAt=(G,field,lon,lat)=>{const x=(lon-G.lon0)/G.d,y=(lat-G.lat0)/G.d,i0=Math.max(0,Math.min(G.nx-2,Math.floor(x))),j0=Math.max(0,Math.min(G.ny-2,Math.floor(y))),tx=Math.max(0,Math.min(1,x-i0)),ty=Math.max(0,Math.min(1,y-j0));
+  const v=(i,j)=>field[j*G.nx+i];return (1-tx)*(1-ty)*v(i0,j0)+tx*(1-ty)*v(i0+1,j0)+(1-tx)*ty*v(i0,j0+1)+tx*ty*v(i0+1,j0+1)};
+const NBM_PTS=new Map();const gridPts=G=>{const key=[G.lon0,G.lat0,G.d,G.nx,G.ny].join();if(!NBM_PTS.has(key)){const pts=[];
+  for(let j=0;j<G.ny;j++)for(let i=0;i<G.nx;i++)pts.push({lon:G.lon0+i*G.d,lat:G.lat0+j*G.d,k:j*G.nx+i});pts.forEach(p=>p.in=inCT(p.lon,p.lat));NBM_PTS.set(key,pts)}return NBM_PTS.get(key)};
 let NBM_CT=null;const inCT=(lon,lat)=>{if(!window.d3)return true;NBM_CT=NBM_CT||feat(STATE("CT"));return d3.geoContains(NBM_CT,[lon,lat])};
 let NBM_IN=null;const nbmInside=()=>NBM_IN||(NBM_IN=WFINE.map(p=>inCT(p.lon,p.lat)));
 function nbmContent(){
-  const fields=westFields();if(!fields)return null;
   const v=SG.nbmVar||"nbm",isProb=v!=="nbm",q=isProb?+v.slice(1):0;
-  const useNbm=!isProb&&fields.nbm;const field=isProb?fields.probs[q]:(fields.nbm||fields.mean);
-  const inside=nbmInside();let mx=-1,mk=-1,nw=-1;
-  WFINE.forEach((p,i)=>{if(!inside[i])return;const x=field[p.k];if(x>mx){mx=x;mk=i}if(NBM_NWHILLS(p.lon,p.lat)&&x>nw)nw=x});
+  const real=nbmReal(q);let fields=null;
+  if(!real){if(S.source==="live"&&!WEST.det&&!WEST.ens){nbmNeedWest();return null}fields=westFields();if(!fields)return null}
+  let G,field,pts;
+  if(real){G=real.G;field=real.field;pts=gridPts(G)}
+  else{G=WG;field=isProb?fields.probs[q]:(fields.nbm||fields.mean);const inside=nbmInside();pts=WFINE.map((p,i)=>({lon:p.lon,lat:p.lat,k:p.k,in:inside[i]}))}
+  const at=(lon,lat)=>gridAt(G,field,lon,lat);
+  let mx=-1,mp=null,nw=-1;
+  pts.forEach(p=>{if(!p.in)return;const x=field[p.k];if(x>mx){mx=x;mp=p}if(NBM_NWHILLS(p.lon,p.lat)&&x>nw)nw=x});
   const big=!isProb&&mx>=4,scale=isProb?NBM_PROB:big?NBM_SNOW_BIG:NBM_SNOW;
-  const near=mk<0?"":(()=>{const p=WFINE[mk];let b=null,bd=1e9;NBM_NAMES.forEach(([n,la,lo])=>{const dd=Math.hypot((lo-p.lon)*0.75,la-p.lat);if(dd<bd){bd=dd;b=n}});return b})();
-  const hv=westAt(field,-72.673,41.766),span=windowSpan(),win=nbmWindow(),dry=x=>isProb?x<0.05:x<0.05;
+  const near=!mp?"":(()=>{let b=null,bd=1e9;NBM_NAMES.forEach(([n,la,lo])=>{const dd=Math.hypot((lo-mp.lon)*0.75,la-mp.lat);if(dd<bd){bd=dd;b=n}});return b})();
+  const hv=at(-72.673,41.766),span=windowSpan(),dry=x=>x<0.05;
   const head=isProb?`CHANCE OF ${q}" SNOW`:`${span} SNOWFALL`;
   const strip=isProb?`CONNECTICUT · ${span} · ${q}" OR MORE`:`CONNECTICUT · ${span} · INCHES`;
-  const src=useNbm?`NOAA National Blend of Models · NBM · ${nbmRunLabel()} · ${win}`:
-    isProb?`Chance from ${fields.nDet} models + ${fields.nEns} ensemble members · Open-Meteo · ${win}`:`Model blend mean (NBM didn't load) · ${win}`;
+  let src;
+  if(real)src=`NOAA National Blend of Models · NBM ${nbmRunLabel(new Date(NBMG.t0))} · `+(isProb?`odds from NBM percentiles · ${real.oddsTo?real.win.split("–")[0]+"–"+real.oddsTo+" (NBM odds stop there)":real.win}`:real.win);
+  else{const useNbm=!isProb&&fields.nbm,win=nbmWindow();
+    src=useNbm?`NOAA National Blend of Models · NBM · ${nbmRunLabel()} · ${win}`:
+      isProb?`Chance from ${fields.nDet} models + ${fields.nEns} ensemble members · Open-Meteo${NBMG?" (NBM odds only go 2 days out)":""} · ${win}`:`Model blend mean (NBM didn't load) · ${win}`}
   const cards=[
     {k:isProb?"HIGHEST":"MOST",v:fmtNbm(Math.max(0,mx),isProb),s:dry(mx)?"Nowhere in CT":`near ${near}`,hi:true},
     {k:"NW HILLS",v:fmtNbm(Math.max(0,nw),isProb),s:"Litchfield Hills"},
     {k:"HARTFORD",v:fmtNbm(hv,isProb),s:dry(hv)?(isProb?"Very unlikely":"Stays dry"):hv<(isProb?0.3:1)?(isProb?"Low chance":"A coating"):"Capital region"}];
-  return {field,scale,isProb,head,strip,src,cards,max:mx,sample:WEST.source!=="live",legendKey:isProb?["CHANCE",`${q}"+`]:["SNOW","INCHES"]};
+  return {G,field,at,scale,isProb,head,strip,src,cards,max:mx,real:!!real,sample:!real&&WEST.source!=="live",legendKey:isProb?["CHANCE",`${q}"+`]:["SNOW","INCHES"]};
 }
 /* draw part of an image, clipping the source rect to the image so Safari draws it */
 function drawClipped(c,im,sx,sy,sw,sh,dx,dy,dw,dh){const kx=dw/sw,ky=dh/sh;let x0=Math.max(0,sx),y0=Math.max(0,sy),x1=Math.min(im.width,sx+sw),y1=Math.min(im.height,sy+sh);
@@ -1592,11 +1631,11 @@ function drawNbmMap(c,x,y,w,h,F,C){
   c.fillStyle="#7d8794";c.fillRect(x,y,w,h);
   if(WIMG.relief)drawClipped(c,WIMG.relief,sx,sy,cw,ch,x,y,w,h);
   /* filled contours */
-  const field=C.field,sc=C.scale,pad=2,nx=WG.nx+2*pad,ny=WG.ny+2*pad,v=new Float64Array(nx*ny);
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const si=Math.max(0,Math.min(WG.nx-1,i-pad)),sj=Math.max(0,Math.min(WG.ny-1,j-pad));v[j*nx+i]=field[sj*WG.nx+si]}
-  const U=10,{o,fx,fy}=upsample(v,nx,ny,U),lon0=WG.lon0-pad*WG.d,lat0=WG.lat0-pad*WG.d;
+  const field=C.field,sc=C.scale,G=C.G,pad=2,nx=G.nx+2*pad,ny=G.ny+2*pad,v=new Float64Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const si=Math.max(0,Math.min(G.nx-1,i-pad)),sj=Math.max(0,Math.min(G.ny-1,j-pad));v[j*nx+i]=field[sj*G.nx+si]}
+  const U=C.real?4:10,{o,fx,fy}=upsample(v,nx,ny,U),lon0=G.lon0-pad*G.d,lat0=G.lat0-pad*G.d;
   const conts=d3.contours().size([fx,fy]).smooth(true).thresholds(sc.levels)(Array.from(o));
-  const trace=ct=>{c.beginPath();ct.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([px,py],q)=>{const p=P(lon0+(px-0.5)/U*WG.d,lat0+(py-0.5)/U*WG.d);q?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}))};
+  const trace=ct=>{c.beginPath();ct.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([px,py],q)=>{const p=P(lon0+(px-0.5)/U*G.d,lat0+(py-0.5)/U*G.d);q?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}))};
   /* fills on land only (state polygons), then the terrain blended back over them so the hills show through */
   c.save();c.beginPath();GEO.states.forEach(st=>st.g.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([lo,la],i)=>{const p=P(lo,la);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()})));c.clip("nonzero");
   c.globalAlpha=0.85;conts.forEach((ct,li)=>{if(!ct.coordinates.length)return;trace(ct);c.fillStyle=sc.colors[li];c.fill("evenodd")});c.globalAlpha=1;
@@ -1609,7 +1648,7 @@ function drawNbmMap(c,x,y,w,h,F,C){
   c.restore();
   /* towns: dot, name, value box. The highest value gets the dark box. */
   const tv=F.tag==="16x9",nameP=tv?30:28,valP=tv?32:30,maxN=tv?12:11,placed=[],m=10;
-  const vals=NBM_TOWNS.map(([n,la,lo])=>westAt(field,lo,la));const top=Math.max(...vals);
+  const vals=NBM_TOWNS.map(([n,la,lo])=>C.at(lo,la));const top=Math.max(...vals);
   let n=0;
   NBM_TOWNS.forEach(([name,lat,lon],ti)=>{if(n>=maxN)return;const [px,py]=P(lon,lat);if(px<x+m||px>x+w-m||py<y+m||py>y+h-m)return;
     const val=fmtNbm(vals[ti],C.isProb),nm=name.toUpperCase();
@@ -1648,7 +1687,7 @@ function nbmCard(c,x,y,w,h,cd){c.fillStyle=cd.hi?WI.navy:"#ffffff";c.fillRect(x,
   let sp=Math.round(Math.min(26,h*0.12));fnt(c,600,sp);while(c.measureText(cd.s).width>w-20&&sp>14){sp--;fnt(c,600,sp)}c.fillText(cd.s,x+w/2,y+h*0.8);c.textAlign="left"}
 function drawNbm(c,F){
   const C=nbmContent();
-  if(!C){header(c,F,"SNOWFALL");noData(c,F,"Pick the event days above to build the NBM card.");return}
+  if(!C){header(c,F,"SNOWFALL");noData(c,F,S.days.length?"Loading NBM data… or tap Load high-res data.":"Pick the event days above to build the NBM card.");return}
   const M=F.M,w=F.W-2*M;const y0=header(c,F,C.head)+24;
   if(F.tag==="16x9"){
     const mw=1150,rx=M+mw+24,rw=F.W-M-rx;

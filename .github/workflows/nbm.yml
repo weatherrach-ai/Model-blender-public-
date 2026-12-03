@@ -1,0 +1,35 @@
+name: NBM snow data
+
+# Every hour, check NOAA for a new National Blend of Models run (00/06/12/18Z).
+# When there is one, save Connecticut's NBM snowfall and percentiles to nbm/ct.json.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nbm
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install eccodes numpy
+      - run: python tools/nbm_ct.py
+      - name: Save if there is a new run
+        run: |
+          if git diff --quiet -- nbm/ct.json && [ -z "$(git status --porcelain nbm)" ]; then echo "no new run"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add nbm/ct.json
+          git commit -m "NBM data: $(python -c 'import json;print(json.load(open("nbm/ct.json"))["run"])')"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
