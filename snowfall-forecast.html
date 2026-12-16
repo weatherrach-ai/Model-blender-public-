@@ -254,6 +254,7 @@ a{color:var(--accent)}
         <label class="f" for="sgTime">Timing bar <input type="text" id="sgTime" maxlength="40"></label>
       </span>
       <label class="chk" for="sgAlert" id="sgAlertLbl"><input type="checkbox" id="sgAlert">Weather Alert header</label>
+      <span class="sg-group" id="sgBrandGrp"><button class="ghost" type="button" id="sgBrandBtn" title="Pick logo.png, bg_blue.png and the Proxima Nova font files from your Style-guide folder. They stay in this browser and are never uploaded.">Load brand kit</button><input type="file" id="sgBrandFile" multiple accept=".png,.jpg,.jpeg,.webp,.ttf,.otf,.woff,.woff2" hidden><button class="ghost" type="button" id="sgBrandClear" hidden>Remove brand kit</button><span class="pill" id="sgBrandStat">No brand kit</span></span>
     </div>
     <p class="msg" id="sgRegion"></p>
     <div class="sg-grid">
@@ -994,6 +995,35 @@ const FMT={
 const IMG={};
 const imgReady=Promise.all(Object.entries(WI_ASSETS).map(([k,src])=>new Promise(r=>{const im=new Image();im.onload=()=>{IMG[k]=im;r()};im.onerror=()=>r();im.src=src})));
 const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([600,700,800].map(w=>document.fonts.load(`${w} 40px Montserrat`))).catch(()=>{}):Promise.resolve();
+/* ---- brand kit: the logo, background and Proxima Nova picked from this computer with "Load brand kit".
+   They are kept in this browser only (IndexedDB) and never uploaded, so the licensed fonts stay out of this public repo. ---- */
+const BRANDKIT={logo:null,alertLogo:null,bg:null,fonts:[]};
+const bkDB=()=>new Promise((res,rej)=>{const r=indexedDB.open("wi_brandkit",1);r.onupgradeneeded=()=>r.result.createObjectStore("kit");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function bkGet(){try{const db=await bkDB();return await new Promise(res=>{const q=db.transaction("kit").objectStore("kit").get("files");q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}}
+async function bkPut(v){const db=await bkDB();await new Promise((res,rej)=>{const t=db.transaction("kit","readwrite");if(v)t.objectStore("kit").put(v,"files");else t.objectStore("kit").delete("files");t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+const bkWeight=n=>/extra.?bold|heavy/.test(n)?800:/semi.?bold|demi/.test(n)?600:/black/.test(n)?900:/bold/.test(n)?700:/medium/.test(n)?500:/regular|book/.test(n)?400:null;
+function bkSort(files){const kit={fonts:{}};for(const f of files){const n=f.name.toLowerCase();
+  if(/\.(ttf|otf|woff2?)$/.test(n)){const w=bkWeight(n);if(w)kit.fonts[w]=f}
+  else if(/\.(png|jpe?g|webp)$/.test(n)){if(/placeholder/.test(n))continue;if(/alert/.test(n))kit.alertLogo=f;else if(/^bg|background/.test(n))kit.bg=f;else if(/logo/.test(n))kit.logo=f}}
+  return kit}
+const bkImg=b=>new Promise(r=>{if(!b)return r(null);const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=URL.createObjectURL(b)});
+let BK_FACES=[];
+async function bkApply(kit){
+  BK_FACES.forEach(f=>{try{document.fonts.delete(f)}catch(e){}});BK_FACES=[];
+  BRANDKIT.logo=await bkImg(kit&&kit.logo);BRANDKIT.alertLogo=await bkImg(kit&&kit.alertLogo);BRANDKIT.bg=await bkImg(kit&&kit.bg);
+  if(BRANDKIT.bg)IMG.bg=BRANDKIT.bg;else delete IMG.bg;
+  for(const [w,b] of Object.entries((kit&&kit.fonts)||{})){try{const ff=new FontFace("Proxima Nova",await b.arrayBuffer(),{weight:String(w)});await ff.load();document.fonts.add(ff);BK_FACES.push(ff)}catch(e){}}
+  BRANDKIT.fonts=BK_FACES.map(f=>+f.weight);bkStatus()}
+function bkStatus(){const el=$("sgBrandStat");if(!el)return;const p=[];if(BRANDKIT.logo)p.push("logo");if(BRANDKIT.alertLogo)p.push("alert logo");if(BRANDKIT.bg)p.push("background");
+  const n=BRANDKIT.fonts.length;if(n)p.push(`${n} font${n>1?"s":""}`);el.textContent=p.length?"Brand kit: "+p.join(", "):"No brand kit";$("sgBrandClear").hidden=!p.length}
+const brandReady=bkGet().then(k=>k?bkApply(k):bkStatus()).catch(()=>{});
+$("sgBrandBtn").addEventListener("click",()=>$("sgBrandFile").click());
+$("sgBrandFile").addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(!files.length)return;const msg=$("sgMsg");
+  const add=bkSort(files);if(!add.logo&&!add.bg&&!add.alertLogo&&!Object.keys(add.fonts).length){msg.className="msg err";msg.textContent="None of those files looked like the logo, the background or a font. Pick logo.png, bg_blue.png and the proximanova-*.ttf files.";return}
+  const old=(await bkGet())||{fonts:{}},kit={logo:add.logo||old.logo||null,alertLogo:add.alertLogo||old.alertLogo||null,bg:add.bg||old.bg||null,fonts:Object.assign({},old.fonts,add.fonts)};
+  let saved=true;try{await bkPut(kit)}catch(err){saved=false}
+  await bkApply(kit);msg.className=saved?"msg":"msg err";msg.textContent=saved?"Brand kit saved in this browser. It isn't uploaded anywhere.":"This browser wouldn't save the brand kit, so it lasts only until you reload.";renderSocial()});
+$("sgBrandClear").addEventListener("click",async()=>{try{await bkPut(null)}catch(e){}await bkApply(null);$("sgMsg").className="msg";$("sgMsg").textContent="Brand kit removed from this browser.";renderSocial()});
 let SG=Object.assign({basis:"ground",type:"odds",mapVar:"amount",blendFill:"blend",blendLevel:"50",westVar:"mean",nbmVar:"nbm",nbmSpan:"days"},store.get("sf_social",{}));
 Object.assign(SG,{alert:false,headline:"",eyebrow:"",timing:""}); /* text overrides and alerts are per run, never carried over */
 const saveSG=()=>store.set("sf_social",{basis:SG.basis,type:SG.type,mapVar:SG.mapVar,blendFill:SG.blendFill,blendLevel:SG.blendLevel,westVar:SG.westVar,nbmVar:SG.nbmVar,nbmSpan:SG.nbmSpan});
@@ -1093,7 +1123,7 @@ function drawSnowIcon(c,x,y,s,heavy){c.save();c.strokeStyle=WI.navy;c.lineWidth=
   (heavy?[[0.3,0.75,0.09],[0.52,0.84,0.09],[0.72,0.72,0.09]]:[[0.38,0.78,0.1],[0.64,0.78,0.1]]).forEach(([a,b,r])=>flake(x+s*a,y+s*b,s*r));c.restore()}
 function header(c,F,title){
   const y=F.top,H=128,M=F.M;c.fillStyle=WI.white;c.fillRect(0,y,F.W,H);
-  const bw=brandMark(c,M,y+H/2,88,true);
+  const bw=BRANDKIT.logo?fitImg(c,BRANDKIT.logo,M,y+H/2-40,360,80):brandMark(c,M,y+H/2,88,true);
   if(SG.alert){fnt(c,800,46);const t="WEATHER ALERT",tw=trackedW(c,t,46,0.08)+64,bx=Math.max(M+bw+32,F.W/2-tw/2);c.fillStyle=WI.red;c.fillRect(bx,y+22,tw,H-44);
     c.fillStyle=WI.white;c.textBaseline="middle";c.textAlign="left";tracked(c,t,bx+32,y+H/2+2,46,0.08);return y+H}
   const left=M+bw+40,right=F.W-M-(F.W>1500?330:150);let tp=46;fnt(c,700,tp);while(c.measureText(title).width>right-left&&tp>30){tp-=2;fnt(c,700,tp)}
@@ -1310,7 +1340,7 @@ function renderSocial(){
   $("sgRegion").textContent=SG.type==="nbm"?(NBMG?`NOAA NBM data: ${nbmRunLabel(new Date(NBMG.t0))}. Chance maps use NBM odds for about the first 2 days.`:NBM_DONE?"Saved NBM data did not load. "+WEST.msg:"Loading NBM data…"):SG.type==="west"?WEST.msg:SG.type==="odds"?"":live?`Map and city data: live, ${REG.at.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}${REG.partial?" (some points missing)":""}.`:
     "Map and city data: sample storm. Press Fetch models to load Connecticut.";
   const tok=++socialTok;
-  Promise.all([imgReady,fontsReady,westImgReady,westFontsReady]).then(()=>{if(tok!==socialTok)return;
+  Promise.all([imgReady,fontsReady,westImgReady,westFontsReady,brandReady]).then(()=>{if(tok!==socialTok)return;
     Object.values(FMT).forEach(F=>{const cv=$(F.id),c=cv.getContext("2d");c.clearRect(0,0,F.W,F.H);
       if(SG.type==="west"){drawWest(c,F);return}
       if(SG.type==="nbm"){background(c,F);drawNbm(c,F);return}
@@ -1551,7 +1581,6 @@ const NBM_TOWNS=[["Hartford",41.766,-72.673],["Torrington",41.801,-73.121],["New
 const NBM_NAMES=NBM_TOWNS.concat([["Salisbury",41.983,-73.421],["Litchfield",41.747,-73.189],["Winsted",41.921,-73.060],["Canaan",42.027,-73.330],["New Milford",41.577,-73.409],
   ["Granby",41.954,-72.789],["Enfield",41.976,-72.592],["Tolland",41.872,-72.368],["Storrs",41.808,-72.250],["Thompson",41.958,-71.862],["Norwich",41.524,-72.076],
   ["Meriden",41.538,-72.807],["Bristol",41.672,-72.949],["Southbury",41.481,-73.213],["Stamford",41.053,-73.539],["Westerly",41.378,-71.827],["Colebrook",42.000,-73.097],["Union",41.991,-72.157]]);
-const NBM_NWHILLS=(lon,lat)=>lon<-72.88&&lat>41.62;
 let nbmRun=null;
 async function loadNbmRun(){try{const j=await (await fetch("https://api.open-meteo.com/data/ncep_nbm_conus/static/meta.json")).json();
   if(j&&j.last_run_initialisation_time&&!NBMG){nbmRun=new Date(j.last_run_initialisation_time*1000);renderSocial()}}catch(e){}}
@@ -1609,11 +1638,11 @@ function nbmContent(){
   if(real){G=real.G;field=real.field;pts=gridPts(G)}
   else{G=WG;field=isProb?fields.probs[q]:(fields.nbm||fields.mean);const inside=nbmInside();pts=WFINE.map((p,i)=>({lon:p.lon,lat:p.lat,k:p.k,in:inside[i]}))}
   const at=(lon,lat)=>gridAt(G,field,lon,lat);
-  let mx=-1,mp=null,nw=-1;
-  pts.forEach(p=>{if(!p.in)return;const x=field[p.k];if(x>mx){mx=x;mp=p}if(NBM_NWHILLS(p.lon,p.lat)&&x>nw)nw=x});
+  let mx=-1,mp=null;
+  pts.forEach(p=>{if(!p.in)return;const x=field[p.k];if(x>mx){mx=x;mp=p}});
   const big=!isProb&&mx>=4,scale=isProb?NBM_PROB:big?NBM_SNOW_BIG:NBM_SNOW;
   const near=!mp?"":(()=>{let b=null,bd=1e9;NBM_NAMES.forEach(([n,la,lo])=>{const dd=Math.hypot((lo-mp.lon)*0.75,la-mp.lat);if(dd<bd){bd=dd;b=n}});return b})();
-  const hv=at(-72.673,41.766),span=hrs?`NEXT ${hrs} HRS`:windowSpan(),dry=x=>x<0.05;
+  const hv=at(-72.673,41.766),nh=at(-72.928,41.308),span=hrs?`NEXT ${hrs} HRS`:windowSpan(),dry=x=>x<0.05;
   const head=isProb?`CHANCE OF ${q}" SNOW`:`${span} SNOWFALL`;
   const strip=isProb?`CONNECTICUT · ${span} · ${q}" OR MORE`:`CONNECTICUT · ${span} · INCHES`;
   let src;
@@ -1621,10 +1650,11 @@ function nbmContent(){
   else{const useNbm=!isProb&&fields.nbm,win=nbmWindow();
     src=useNbm?`NOAA National Blend of Models · NBM · ${nbmRunLabel()} · ${win}`:
       isProb?`Chance from ${fields.nDet} models + ${fields.nEns} ensemble members · Open-Meteo${NBMG?" (NBM odds only go 2 days out)":""} · ${win}`:`Model blend mean (NBM didn't load) · ${win}`}
+  const say=(x,place)=>dry(x)?(isProb?"Very unlikely":"Stays dry"):isProb?(x<0.3?"Low chance":x<0.6?"Possible":"Likely"):x<1?"A coating":place;
   const cards=[
-    {k:isProb?"HIGHEST":"MOST",v:fmtNbm(Math.max(0,mx),isProb),s:dry(mx)?"Nowhere in CT":`near ${near}`,hi:true},
-    {k:"NW HILLS",v:fmtNbm(Math.max(0,nw),isProb),s:"Litchfield Hills"},
-    {k:"HARTFORD",v:fmtNbm(hv,isProb),s:dry(hv)?(isProb?"Very unlikely":"Stays dry"):hv<(isProb?0.3:1)?(isProb?"Low chance":"A coating"):"Capital region"}];
+    {k:isProb?"HIGHEST":"MOST",v:fmtNbm(Math.max(0,mx),isProb),s:dry(mx)?"Nowhere in CT":`Near ${near}`,hi:true},
+    {k:"HARTFORD",v:fmtNbm(hv,isProb),s:say(hv,"Capital region")},
+    {k:"NEW HAVEN",v:fmtNbm(nh,isProb),s:say(nh,"Shoreline")}];
   return {G,field,at,scale,isProb,head,strip,src,cards,max:mx,real:!!real,sample:!real&&WEST.source!=="live",legendKey:isProb?["CHANCE",`${q}"+`]:["SNOW","INCHES"]};
 }
 /* draw part of an image, clipping the source rect to the image so Safari draws it */
@@ -1655,26 +1685,23 @@ function drawNbmMap(c,x,y,w,h,F,C){
   lines(GEO.counties,"rgba(40,52,70,0.45)",1.4);
   if(GEO.borders){lines(GEO.borders,"rgba(20,30,50,0.55)",5);lines(GEO.borders,"#ffffff",2.6)}
   c.restore();
-  /* towns: dot, name, value box. The highest value gets the dark box. */
-  const tv=F.tag==="16x9",nameP=tv?30:28,valP=tv?32:30,maxN=tv?12:11,placed=[],m=10;
+  /* towns: dot, navy name tag, value box centered under it. The highest value gets the navy box. */
+  const tv=F.tag==="16x9",nameP=22,valP=32,maxN=tv?12:11,placed=[],m=10;
   const vals=NBM_TOWNS.map(([n,la,lo])=>C.at(lo,la));const top=Math.max(...vals);
-  let n=0;
-  NBM_TOWNS.forEach(([name,lat,lon],ti)=>{if(n>=maxN)return;const [px,py]=P(lon,lat);if(px<x+m||px>x+w-m||py<y+m||py>y+h-m)return;
+  let n=0;const order=NBM_TOWNS.map((t,i)=>i);const hiI=vals.indexOf(top);if(top>0.05){order.splice(hiI,1);order.unshift(hiI)}/* the highest town is placed first so it always shows */
+  order.forEach(ti=>{const [name,lat,lon]=NBM_TOWNS[ti];if(n>=maxN)return;const [px,py]=P(lon,lat);if(px<x+m||px>x+w-m||py<y+m||py>y+h-m)return;
     const val=fmtNbm(vals[ti],C.isProb),nm=name.toUpperCase();
-    wf(c,800,nameP,true);const nw=trackedW(c,nm,nameP,0.02);wf(c,800,valP);const vw=c.measureText(val).width+26,vh=valP+16;
-    const bw=Math.max(nw,vw)+16,bh=nameP+6+vh;
-    for(const side of [1,-1]){const bx=side>0?px+14:px-14-bw,by=py-nameP*0.75,r={x:bx,y:by,w:bw,h:bh};
+    fnt(c,800,nameP);const tw=trackedW(c,nm,nameP,0.03)+16,th=nameP+12;fnt(c,900,valP);const vw=Math.max(74,c.measureText(val).width+30),vh=52;
+    const bw=Math.max(tw,vw),by=py-th*0.75,bh=th+4+vh;
+    for(const side of [1,-1]){const tx=side>0?px+12:px-12-tw,vx=tx+(tw-vw)/2,bx=Math.min(tx,vx),r={x:bx,y:by,w:bw,h:bh};
       if(r.x<x+m||r.x+r.w>x+w-m||r.y<y+m||r.y+r.h>y+h-m)continue;
-      if(placed.some(q=>r.x<q.x+q.w+8&&r.x+r.w+8>q.x&&r.y<q.y+q.h+6&&r.y+r.h+6>q.y))continue;
+      if(placed.some(q=>r.x<q.x+q.w+8&&r.x+r.w+8>q.x&&r.y<q.y+q.h+3&&r.y+r.h+3>q.y))continue;
       placed.push(r,{x:px-10,y:py-10,w:20,h:20});n++;
       c.beginPath();c.arc(px,py,8,0,Math.PI*2);c.fillStyle="#ffffff";c.fill();c.lineWidth=3.5;c.strokeStyle=WI.navy;c.stroke();
-      const tx=side>0?bx:bx+bw-nw;c.textBaseline="alphabetic";c.textAlign="left";wf(c,800,nameP,true);
-      c.lineJoin="round";c.lineWidth=6;c.strokeStyle="rgba(11,31,58,0.85)";c.fillStyle="#ffffff";
-      let cx=tx;for(const ch of nm){c.strokeText(ch,cx,by+nameP*0.8);c.fillText(ch,cx,by+nameP*0.8);cx+=c.measureText(ch).width+nameP*0.02}
-      const vx=side>0?bx+(nw-vw)/2+0:bx+bw-nw+(nw-vw)/2,vy=by+nameP+6,hi=vals[ti]>0.05&&vals[ti]===top;
-      const vxx=Math.max(bx,Math.min(bx+bw-vw,vx));
-      c.fillStyle=hi?WI.navy:"#ffffff";c.fillRect(vxx,vy,vw,vh);c.lineWidth=hi?3:2;c.strokeStyle=hi?WI.hb:WI.navy;c.strokeRect(vxx,vy,vw,vh);
-      c.fillStyle=hi?"#ffffff":WI.navy;wf(c,800,valP);c.textAlign="center";c.textBaseline="middle";c.fillText(val,vxx+vw/2,vy+vh/2+1);c.textAlign="left";
+      c.fillStyle=WI.navy;c.fillRect(tx,by,tw,th);fnt(c,800,nameP);c.fillStyle="#ffffff";c.textAlign="left";c.textBaseline="middle";tracked(c,nm,tx+8,by+th/2+1,nameP,0.03);
+      const vy=by+th+4,hi=vals[ti]>0.05&&vals[ti]===top;
+      c.fillStyle=hi?WI.navy:"#ffffff";c.fillRect(vx,vy,vw,vh);c.lineWidth=3;c.strokeStyle=hi?WI.hb:WI.navy;c.strokeRect(vx+1.5,vy+1.5,vw-3,vh-3);
+      c.fillStyle=hi?"#ffffff":WI.navy;fnt(c,900,valP);c.textAlign="center";c.textBaseline="middle";c.fillText(val,vx+vw/2,vy+vh/2+2);c.textAlign="left";
       break}});
   /* nothing to color: say so on the map instead of leaving it bare */
   if(!(C.max>=C.scale.levels[0])){const msg=C.isProb?"Under a 10% chance anywhere in CT":"No snow in the NBM forecast for these days",
@@ -1684,39 +1711,52 @@ function drawNbmMap(c,x,y,w,h,F,C){
     c.fillStyle="#ffffff";c.textAlign="center";c.textBaseline="middle";c.fillText(msg,x+w/2,by+bh*0.38);
     fnt(c,600,Math.round(px*0.6));c.fillStyle="rgba(255,255,255,0.85)";c.fillText(sub,x+w/2,by+bh*0.72);c.textAlign="left"}
 }
-function nbmStrip(c,x,y,w,h,text){c.fillStyle="#ffffff";c.fillRect(x,y,w,h);fnt(c,800,Math.round(h*0.5));const tw=trackedW(c,text,Math.round(h*0.5),0.16);
-  c.fillStyle=WI.navy;c.textBaseline="middle";c.textAlign="left";tracked(c,text,x+(w-tw)/2,y+h/2+1,Math.round(h*0.5),0.16)}
-function nbmSource(c,x,y,w,h,text){c.fillStyle="rgba(8,24,56,0.92)";c.fillRect(x,y,w,h);let px=Math.round(h*0.5);fnt(c,600,px);
+/* NBM card layout (Weather Impact 2.0): white title bar with the logo, a light-blue-framed map, a legend, three stat cards */
+function nbmLayout(F){if(F.tag==="16x9")return {x:82,y:33,w:1744,hh:139,lh:76,tp:64,g:17,bottom:986};
+  return {x:40,y:F.tag==="4x5"?40:F.top,w:1000,hh:120,lh:60,tp:52,g:20,bottom:F.tag==="4x5"?1295:F.bottom}}
+function nbmHeader(c,F,L,title){const {x,y,w,hh}=L;c.fillStyle=WI.white;c.fillRect(x,y,w,hh);
+  const tv=F.tag==="16x9",logo=SG.alert&&BRANDKIT.alertLogo?BRANDKIT.alertLogo:BRANDKIT.logo,lx=x+Math.round(w*(tv?0.027:0.03));
+  const lw=logo?fitImg(c,logo,lx,y+(hh-L.lh)/2,w*0.32,L.lh):brandMark(c,lx,y+hh/2,L.lh*1.15,true);
+  const dx=lx+lw+Math.round(hh*(tv?1.1:0.85));c.fillStyle=WI.hb;c.fillRect(dx,y+hh*0.22,5,hh*0.56);
+  const tx=dx+(tv?38:32),room=x+w-28-tx;let tp=L.tp;fnt(c,800,tp);while(c.measureText(title).width>room&&tp>28){tp-=2;fnt(c,800,tp)}
+  c.fillStyle=WI.navy;c.textAlign="left";c.textBaseline="middle";c.fillText(title,tx,y+hh/2+3);
+  if(SG.alert&&!BRANDKIT.alertLogo){c.fillStyle=WI.red;c.fillRect(x,y+hh-10,w,10)}
+  return y+hh}
+function nbmStrip(c,x,y,w,h,text){c.fillStyle=WI.navy;c.fillRect(x,y,w,h);const px=Math.round(h*0.5);fnt(c,800,px);const tw=trackedW(c,text,px,0.2);
+  c.fillStyle="#ffffff";c.textBaseline="middle";c.textAlign="left";tracked(c,text,x+(w-tw)/2,y+h/2+1,px,0.2)}
+function nbmSource(c,x,y,w,h,text){c.fillStyle=WI.navy;c.fillRect(x,y,w,h);let px=Math.round(h*0.5);fnt(c,600,px);
   while(c.measureText(text).width>w-24&&px>12){px--;fnt(c,600,px)}c.fillStyle="#ffffff";c.textAlign="center";c.textBaseline="middle";c.fillText(text,x+w/2,y+h/2+1);c.textAlign="left"}
-function nbmLegend(c,x,y,w,h,C,stacked){c.fillStyle="#ffffff";c.fillRect(x,y,w,h);const sc=C.scale,n=sc.colors.length,pad=20;
+/* map panel: light-blue frame around the title strip, the map and (social sizes only) the source line */
+function nbmPanel(c,x,y,w,h,F,C,withSrc){const b=4;c.fillStyle=WI.hb;c.fillRect(x,y,w,h);
+  const ix=x+b,iy=y+b,iw=w-2*b,ih=h-2*b,sh=52,srcH=withSrc?38:0;
+  nbmStrip(c,ix,iy,iw,sh,C.strip);drawNbmMap(c,ix,iy+sh,iw,ih-sh-srcH,F,C);if(withSrc)nbmSource(c,ix,iy+ih-srcH,iw,srcH,C.src)}
+function nbmLegend(c,x,y,w,h,C,stacked){c.fillStyle="#ffffff";c.fillRect(x,y,w,h);const sc=C.scale,n=sc.colors.length,pad=24;
   fnt(c,800,24);c.fillStyle=WI.navy;c.textBaseline="top";c.textAlign="left";
   let sx0,sy,sw;
-  if(stacked){tracked(c,C.legendKey.join(" "),x+pad,y+16,24,0.18);sx0=x+pad;sy=y+56;sw=w-2*pad}
-  else{tracked(c,C.legendKey[0],x+pad,y+h/2-30,24,0.18);tracked(c,C.legendKey[1],x+pad,y+h/2+2,24,0.18);sx0=x+pad+170;sy=y+16;sw=w-pad-(sx0-x)}
-  const gap=8,bw=(sw-gap*(n-1))/n,bh=stacked?34:Math.min(34,h*0.36);
-  sc.colors.forEach((col,i)=>{const bx=sx0+i*(bw+gap);c.fillStyle=col;c.fillRect(bx,sy,bw,bh);c.strokeStyle="rgba(11,31,58,0.35)";c.lineWidth=1.5;c.strokeRect(bx,sy,bw,bh);
-    c.fillStyle=WI.navy;fnt(c,800,24);c.fillText(sc.labels[i],bx,sy+bh+8)})}
-function nbmCard(c,x,y,w,h,cd){c.fillStyle=cd.hi?WI.navy:"#ffffff";c.fillRect(x,y,w,h);if(cd.hi){c.strokeStyle=WI.hb;c.lineWidth=6;c.strokeRect(x+3,y+3,w-6,h-6)}
+  if(stacked){tracked(c,C.legendKey.join(" "),x+pad,y+20,24,0.2);sx0=x+pad;sy=y+52;sw=w-2*pad}
+  else{tracked(c,C.legendKey[0],x+pad,y+h/2-30,24,0.2);tracked(c,C.legendKey[1],x+pad,y+h/2+2,24,0.2);sx0=x+190;sy=y+16;sw=w-22-(sx0-x)}
+  const gap=stacked?4:10,bw=(sw-gap*(n-1))/n,bh=stacked?38:Math.min(34,h*0.36);
+  sc.colors.forEach((col,i)=>{const bx=sx0+i*(bw+gap);c.fillStyle=col;c.fillRect(bx,sy,bw,bh);c.strokeStyle="rgba(11,31,58,0.3)";c.lineWidth=1.5;c.strokeRect(bx+0.75,sy+0.75,bw-1.5,bh-1.5);
+    c.fillStyle=WI.navy;fnt(c,800,22);c.textAlign="center";c.fillText(sc.labels[i],bx+bw/2,sy+bh+(stacked?14:10));c.textAlign="left"})}
+function nbmCard(c,x,y,w,h,cd){if(cd.hi){c.fillStyle=WI.hb;c.fillRect(x,y,w,h);c.fillStyle=WI.navy;c.fillRect(x+6,y+6,w-12,h-12)}else{c.fillStyle="#ffffff";c.fillRect(x,y,w,h)}
   const fg=cd.hi?"#ffffff":WI.navy;c.fillStyle=fg;c.textAlign="left";c.textBaseline="middle";
-  const kp=Math.round(Math.min(26,h*0.13));fnt(c,800,kp);const kw=trackedW(c,cd.k,kp,0.18);tracked(c,cd.k,x+(w-kw)/2,y+h*0.2,kp,0.18);
-  let vp=Math.round(Math.min(76,h*0.38));fnt(c,800,vp);while(c.measureText(cd.v).width>w-24&&vp>30){vp-=2;fnt(c,800,vp)}c.textAlign="center";c.fillText(cd.v,x+w/2,y+h*0.5);
-  let sp=Math.round(Math.min(26,h*0.12));fnt(c,600,sp);while(c.measureText(cd.s).width>w-20&&sp>14){sp--;fnt(c,600,sp)}c.fillText(cd.s,x+w/2,y+h*0.8);c.textAlign="left"}
+  const kp=Math.round(Math.min(26,h*0.13));fnt(c,800,kp);const kw=trackedW(c,cd.k,kp,0.2);tracked(c,cd.k,x+(w-kw)/2,y+h*0.18,kp,0.2);
+  let vp=Math.round(Math.min(104,h*0.48));fnt(c,900,vp);while(c.measureText(cd.v).width>w-32&&vp>30){vp-=2;fnt(c,900,vp)}c.textAlign="center";c.fillText(cd.v,x+w/2,y+h*0.49);
+  let sp=Math.round(Math.min(26,h*0.13));fnt(c,600,sp);while(c.measureText(cd.s).width>w-24&&sp>14){sp--;fnt(c,600,sp)}c.fillText(cd.s,x+w/2,y+h*0.83);c.textAlign="left"}
 function drawNbm(c,F){
-  const C=nbmContent();
-  if(!C){header(c,F,"SNOWFALL");noData(c,F,nbmHours()?(NBM_DONE?(NBMG?"The saved NBM run doesn't reach that far yet. Pick a shorter span.":"NBM data didn't load. Try again in a minute."):"Loading NBM data…"):S.days.length?"Loading NBM data… or tap Load high-res data.":"Pick the event days above to build the NBM card.");return}
-  const M=F.M,w=F.W-2*M;const y0=header(c,F,C.head)+24;
-  if(F.tag==="16x9"){
-    const mw=1150,rx=M+mw+24,rw=F.W-M-rx;
-    nbmStrip(c,M,y0,mw,52,C.strip);const my=y0+52,mh=F.bottom-40-my;
-    drawNbmMap(c,M,my,mw,mh,F,C);nbmSource(c,M,F.bottom-40,mw,40,C.src);
-    nbmLegend(c,rx,y0,rw,140,C,true);
-    const cy=y0+156,chh=(F.bottom-cy-24)/3;C.cards.forEach((cd,i)=>nbmCard(c,rx,cy+i*(chh+12),rw,chh,cd));
+  const C=nbmContent(),L=nbmLayout(F);
+  if(!C){nbmHeader(c,F,L,"SNOWFALL");noData(c,F,nbmHours()?(NBM_DONE?(NBMG?"The saved NBM run doesn't reach that far yet. Pick a shorter span.":"NBM data didn't load. Try again in a minute."):"Loading NBM data…"):S.days.length?"Loading NBM data… or tap Load high-res data.":"Pick the event days above to build the NBM card.");return}
+  const tv=F.tag==="16x9",g=L.g,y0=nbmHeader(c,F,L,C.head)+(tv?28:20);
+  if(tv){/* TV: no source line or footnote */
+    const mw=1158,rx=L.x+mw+16,rw=L.x+L.w-rx;
+    nbmPanel(c,L.x,y0,mw,L.bottom-y0,F,C,false);
+    nbmLegend(c,rx,y0,rw,132,C,true);
+    const cy=y0+132+16,ch=(L.bottom-cy-2*g)/3;C.cards.forEach((cd,i)=>nbmCard(c,rx,cy+i*(ch+g),rw,ch,cd));
   }else{
-    const cardsH=F.tag==="9x16"?200:196,legH=92,srcH=40,bottom=F.bottom;
-    const cy=bottom-cardsH,ly=cy-16-legH,sy=ly-16-srcH;
-    nbmStrip(c,M,y0,w,52,C.strip);drawNbmMap(c,M,y0+52,w,sy-(y0+52),F,C);nbmSource(c,M,sy,w,srcH,C.src);
-    nbmLegend(c,M,ly,w,legH,C,false);
-    const g=14,cw=(w-2*g)/3;C.cards.forEach((cd,i)=>nbmCard(c,M+i*(cw+g),cy,cw,cardsH,cd));
+    const cardsH=F.tag==="9x16"?210:196,legH=91,cy=L.bottom-cardsH,ly=cy-g-legH;
+    nbmPanel(c,L.x,y0,L.w,ly-g-y0,F,C,true);
+    nbmLegend(c,L.x,ly,L.w,legH,C,false);
+    const cw=(L.w-2*17)/3;C.cards.forEach((cd,i)=>nbmCard(c,L.x+i*(cw+17),cy,cw,cardsH,cd));
   }
   if(C.sample)sampleStamp(c,F);
 }
