@@ -1,14 +1,15 @@
 # Hartford Weather Model Tools
 
-Four single-page forecasting tools for Hartford and Connecticut, served with GitHub Pages:
+Five single-page forecasting tools for Hartford and Connecticut, served with GitHub Pages:
 
 - `index.html`: home page linking the tools
 - `snowfall-forecast.html`: snow odds, sticking, timing, and 16:9 / 4:5 / 9:16 graphics (Connecticut map, blend map, boom or bust, CT close-up)
+- `precip-forecast.html`: NBM rain card: NOAA total precipitation and the odds of 1/2", 1", 2" and 3", in the same graphics sizes; separate from the snow page
 - `model-blender.html`: weighted blend of deterministic models
 - `ensemble-blender.html`: ensemble odds and spreads
 - `model-verification.html`: recent model scores at 11 Connecticut-area airports (scores built in; "Update scores" refreshes them)
 
-The pages fetch live data from Open-Meteo's free API (no key needed, non-commercial use) and api.weather.gov.
+The pages (except `precip-forecast.html`) fetch live data from Open-Meteo's free API (no key needed, non-commercial use) and api.weather.gov.
 They must be opened from a web address (GitHub Pages) or a desktop browser; in-app file previews block outside connections.
 
 ## NBM snow data
@@ -25,3 +26,14 @@ The card adds the periods up for the chosen days. The "Chance of 1"/2"/3"+" maps
 Past the 2-day range of the percentiles, the chance maps fall back to the Open-Meteo model and ensemble blend.
 
 Run it by hand: Actions → NBM snow data → Run workflow, or locally `pip install eccodes numpy && python tools/nbm_ct.py`.
+
+## NBM rain data
+
+`precip-forecast.html` reads only `nbm/precip.json`, written by its own hourly job (`.github/workflows/precip.yml`, `tools/nbm_precip.py`).
+It shares no data with the snow card and makes no Open-Meteo requests.
+
+- Amounts: NBM 6-hour total precipitation (rain plus the water in snow or ice), out to 8 days
+- Odds: NOAA's own 24, 48 and 72 hour chances of more than 1/2", 1", 2" and 3" from the NBM "qmd" files, posted about 6 hours after the amounts
+- The odds are used as published and never added across windows. The page picks the window closest to the days chosen and prints its exact hours
+- If NOAA has no 1/2" odds for a 72-hour window, that one is read from NOAA's 72-hour percentiles
+- Amount colors are the rain scale in the Style-guide repo's `maps/storm-set`

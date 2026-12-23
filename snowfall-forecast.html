@@ -58,6 +58,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #sgType,#sgNbmVar,#sgNbmSpan{flex-wrap:wrap;border-radius:16px;max-width:100%}
 #sgType button,#sgNbmVar button,#sgNbmSpan button{white-space:nowrap}
 .seg button{background:transparent;border:0;color:var(--muted);font-size:.8rem;padding:5px 12px;border-radius:999px}
+.seg .seg-a{display:inline-flex;font-weight:600;align-items:center;color:var(--muted);font-size:.8rem;padding:5px 12px;border-radius:999px;text-decoration:none;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .msg{font-size:.85rem;color:var(--muted);margin:6px 0 0} .msg.err{color:var(--bad)}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
@@ -218,6 +219,7 @@ a{color:var(--accent)}
         <button type="button" data-g="bb" aria-pressed="false">Boom or bust</button>
         <button type="button" data-g="west" aria-pressed="false">CT close-up</button>
         <button type="button" data-g="nbm" aria-pressed="false">NBM card</button>
+        <a class="seg-a" href="precip-forecast.html">NBM rain card</a>
       </div>
     </div>
     <div class="sg-controls">

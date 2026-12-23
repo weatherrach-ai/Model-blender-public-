@@ -1,0 +1,35 @@
+name: NBM precipitation data
+
+# Separate from the snow job. Every hour, check NOAA for new National Blend of Models precipitation
+# amounts and odds, and save Connecticut's numbers to nbm/precip.json.
+on:
+  schedule:
+    - cron: "48 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nbm-precip
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install eccodes numpy
+      - run: python tools/nbm_precip.py
+      - name: Save if there is a new run
+        run: |
+          if [ -z "$(git status --porcelain nbm/precip.json)" ]; then echo "no new run"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add nbm/precip.json
+          git commit -m "NBM precipitation data: $(python -c 'import json;d=json.load(open("nbm/precip.json"));print("amounts",d["amount"]["run"],"odds",d["odds"]["run"])')"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
