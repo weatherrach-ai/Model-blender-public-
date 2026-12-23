@@ -32,7 +32,7 @@ Run it by hand: Actions → NBM snow data → Run workflow, or locally `pip inst
 `precip-forecast.html` reads only `nbm/precip.json`, written by its own hourly job (`.github/workflows/precip.yml`, `tools/nbm_precip.py`).
 It shares no data with the snow card and makes no Open-Meteo requests.
 
-- Amounts: NBM 6-hour total precipitation (rain plus the water in snow or ice), out to 8 days
+- Amounts: NBM total precipitation (rain plus the water in snow or ice), out to 8 days. Hour-by-hour amounts are added up for the first 48 hours (matches WeatherBELL's NBM total map), then NOAA's 6-hour amounts
 - Odds: NOAA's own 24, 48 and 72 hour chances of more than 1/2", 1", 2" and 3" from the NBM "qmd" files, posted about 6 hours after the amounts
 - The odds are used as published and never added across windows. The page picks the window closest to the days chosen and prints its exact hours
 - If NOAA has no 1/2" odds for a 72-hour window, that one is read from NOAA's 72-hour percentiles

@@ -129,7 +129,7 @@ a{color:var(--accent)}
     <details>
       <summary>How the numbers are made</summary>
       <div class="method">
-        <p><b>Precipitation amounts</b> are NOAA's National Blend of Models (NBM), added up from its 6-hour periods.</p>
+        <p><b>Precipitation amounts</b> are NOAA's National Blend of Models (NBM), added up hour by hour for about the first 48 hours, the same way as WeatherBELL's NBM total map. After that, NOAA only has 6-hour amounts, so those are added on.</p>
         <p><b>Chances</b> are NOAA's own NBM odds for 24, 48 and 72 hour totals. They are never added together or mixed with another model. NOAA doesn't publish ½" odds for 72 hours, so that one is read from its 72-hour percentiles.</p>
         <p><b>Time windows.</b> NOAA only publishes odds for set windows, so the closest one is used, up to 8 hours off. The exact hours are always printed on the graphic. Odds cover up to 3 event days at a time.</p>
         <p><b>Run times.</b> NOAA posts the odds about 6 hours after the amounts, so the two can come from different runs.</p>
@@ -156,7 +156,7 @@ const FMT={
   feed:{W:1080,H:1350,M:64,top:64,bottom:1286,id:"sgFeed",tag:"4x5"},
   story:{W:1080,H:1920,M:64,top:250,bottom:1580,id:"sgStory",tag:"9x16"}};
 const IMG={},WIMG={};
-const SG=Object.assign({v:"amt",span:"days"},store.get("pf_settings",{}),{alert:false,from:null,to:null});
+const SG=Object.assign({v:"amt",span:"48"},store.get("pf_settings",{}),{alert:false,from:null,to:null});
 const save=()=>store.set("pf_settings",{v:SG.v,span:SG.span});
 const reliefReady=new Promise(r=>{const im=new Image();im.onload=()=>{WIMG.relief=im;r()};im.onerror=()=>r();im.src="img/ct-relief.webp"});
 const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([600,700,800,900].map(w=>document.fonts.load(`${w} 40px Montserrat`))).catch(()=>{}):Promise.resolve();

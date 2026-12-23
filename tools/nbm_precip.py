@@ -5,7 +5,9 @@ Separate from the snow job (tools/nbm_ct.py): nothing here reads or writes the s
 Total precipitation = rain plus the water in any snow or ice.
 
 Source: NOAA's NBM GRIB2 files on AWS Open Data (noaa-nbm-grib2-pds). Only the records needed are downloaded.
-  amount : "core" files, the NBM's 6-hour precipitation, out to MAX_HOUR (hundredths of an inch)
+  amount : "core" files, per 6 hours out to MAX_HOUR (hundredths of an inch). Where NOAA has hour-by-hour amounts
+           (about the first 48 hours) the six hours are added up, which is how WeatherBELL's NBM total map does it.
+           After that, NOAA's own 6-hour amount. The two differ: the 6-hour amount is a separate blend with lower peaks.
   odds   : "qmd" files, NOAA's own chance of more than 0.50", 1", 2" and 3" for every 24, 48 and 72 hour window it
            publishes (whole percent). Windows are never added together. NOAA has no 0.50" odds for 72 hours, so that
            one is read off NOAA's 72-hour percentiles.
@@ -18,6 +20,7 @@ BUCKET = "https://noaa-nbm-grib2-pds.s3.amazonaws.com"
 OUT = os.environ.get("NBM_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nbm", "precip.json")
 GRID = dict(lon0=-74.30, lat0=40.60, d=0.05, nx=61, ny=39)   # same Connecticut box as the snow file
 MAX_HOUR = 192
+HOURLY = 48                                                  # last forecast hour with hour-by-hour amounts
 MAX_ODDS = 204                                               # last window end kept, so day 7 is covered
 LIMITS = {"0.5": 12.7, "1": 25.4, "2": 50.8, "3": 76.2}               # inches: mm
 LEVELS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]
@@ -120,14 +123,22 @@ def fetch(tasks):
 
 def amounts(run):
     tasks = {}
-    for fh in range(6, MAX_HOUR + 1, 6):
-        for s, e, what, rng in index("core", run, fh):
-            if e - s == 6 and e == fh and what == "":
-                tasks[(s, e)] = (url("core", run, fh), rng)
-    if len(tasks) != MAX_HOUR // 6:
+    hours = sorted(set(range(1, HOURLY + 1)) | set(range(6, MAX_HOUR + 1, 6)))
+    with cf.ThreadPoolExecutor(8) as ex:
+        for fh, recs in zip(hours, ex.map(lambda h: index("core", run, h), hours)):
+            for s, e, what, rng in recs:
+                if e == fh and what == "" and (e - s == 6 or (e - s == 1 and e <= HOURLY)):
+                    tasks[(s, e)] = (url("core", run, fh), rng)
+    ends = range(6, MAX_HOUR + 1, 6)
+    if any((e - 6, e) not in tasks for e in ends):
         raise RuntimeError("core run is missing precipitation periods")
-    got = fetch(tasks)
-    return [{"s": s, "e": e, "v": pack(got[(s, e)] / 25.4 * 100)} for s, e in sorted(got)]
+    got, out = fetch(tasks), []
+    for e in ends:
+        hrs = [(h - 1, h) for h in range(e - 5, e + 1)]
+        hourly = all(h in got for h in hrs)
+        v = sum(got[h] for h in hrs) if hourly else got[(e - 6, e)]
+        out.append({"s": e - 6, "e": e, "hourly": hourly, "v": pack(v / 25.4 * 100)})
+    return out
 
 
 def odds(run):
