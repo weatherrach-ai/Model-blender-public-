@@ -104,7 +104,7 @@ a{color:var(--accent)}
       <div class="sub">Graphics at 16:9 for broadcast, 4:5 for feed posts and 9:16 for Stories and Reels.</div></div>
     </div>
     <div class="sg-controls">
-      <span class="seg" role="group" aria-label="Map shows" id="pVar"><button type="button" data-v="amt">NBM precip</button><button type="button" data-v="0.5">Chance of ½"+</button><button type="button" data-v="1">Chance of 1"+</button><button type="button" data-v="2">Chance of 2"+</button><button type="button" data-v="3">Chance of 3"+</button></span>
+      <span class="seg" role="group" aria-label="Map shows" id="pVar"><button type="button" data-v="amt">NBM precip</button><button type="button" data-v="0.5">Chance of ½"+</button><button type="button" data-v="1">Chance of 1"+</button><button type="button" data-v="2">Chance of 2"+</button><button type="button" data-v="3">Chance of 3"+</button><button type="button" data-v="4">Chance of 4"+</button><button type="button" data-v="5">Chance of 5"+</button><button type="button" data-v="6">Chance of 6"+</button></span>
       <span class="seg" role="group" aria-label="Time span" id="pSpan"><button type="button" data-v="days">Event days</button><button type="button" data-v="24">Next 24 hrs</button><button type="button" data-v="48">Next 48 hrs</button><button type="button" data-v="72">Next 72 hrs</button></span>
       <span id="pDays" class="sg-group">
         <label class="f" for="pFrom">From <select id="pFrom"></select></label>
@@ -130,7 +130,7 @@ a{color:var(--accent)}
       <summary>How the numbers are made</summary>
       <div class="method">
         <p><b>Precipitation amounts</b> are NOAA's National Blend of Models (NBM), added up hour by hour for about the first 48 hours, the same way as WeatherBELL's NBM total map. After that, NOAA only has 6-hour amounts, so those are added on.</p>
-        <p><b>Chances</b> are NOAA's own NBM odds for 24, 48 and 72 hour totals. They are never added together or mixed with another model. NOAA doesn't publish ½" odds for 72 hours, so that one is read from its 72-hour percentiles.</p>
+        <p><b>Chances</b> are NOAA's own NBM odds for 24, 48 and 72 hour totals. They are never added together or mixed with another model. NOAA doesn't publish 4" or 6" odds, or ½" odds for 72 hours, so those are read from its percentiles for the same hours.</p>
         <p><b>Time windows.</b> NOAA only publishes odds for set windows, so the closest one is used, up to 8 hours off. The exact hours are always printed on the graphic. Odds cover up to 3 event days at a time.</p>
         <p><b>Run times.</b> NOAA posts the odds about 6 hours after the amounts, so the two can come from different runs.</p>
         <p>This page uses no Open-Meteo data.</p>
@@ -223,7 +223,7 @@ const NAMES=TOWNS.concat([["Ridgefield",41.281,-73.498],["Bethel",41.371,-73.414
   ["Meriden",41.538,-72.807],["Bristol",41.672,-72.949],["Southbury",41.481,-73.213],["Stamford",41.053,-73.539],["Westerly",41.378,-71.827],["Colebrook",42.000,-73.097],["Union",41.991,-72.157]]);
 const gridAt=(G,field,lon,lat)=>{const x=(lon-G.lon0)/G.d,y=(lat-G.lat0)/G.d,i0=Math.max(0,Math.min(G.nx-2,Math.floor(x))),j0=Math.max(0,Math.min(G.ny-2,Math.floor(y))),tx=Math.max(0,Math.min(1,x-i0)),ty=Math.max(0,Math.min(1,y-j0));
   const v=(i,j)=>field[j*G.nx+i];return (1-tx)*(1-ty)*v(i0,j0)+tx*(1-ty)*v(i0+1,j0)+(1-tx)*ty*v(i0,j0+1)+tx*ty*v(i0+1,j0+1)};
-let PTS=null;const points=G=>{if(!PTS){const ct={type:"Feature",geometry:GEO.states.find(s=>s.id==="CT").g};PTS=[];
+const PTSC={};const points=G=>{let PTS=PTSC[G.nx];if(!PTS){const ct={type:"Feature",geometry:GEO.states.find(s=>s.id==="CT").g};PTS=PTSC[G.nx]=[];
   for(let j=0;j<G.ny;j++)for(let i=0;i<G.nx;i++){const lon=G.lon0+i*G.d,lat=G.lat0+j*G.d;PTS.push({lon,lat,k:j*G.nx+i,in:window.d3?d3.geoContains(ct,[lon,lat]):true})}}return PTS};
 /* draw part of an image, clipping the source rect to the image so Safari draws it */
 function drawClipped(c,im,sx,sy,sw,sh,dx,dy,dw,dh){const kx=dw/sw,ky=dh/sh;let x0=Math.max(0,sx),y0=Math.max(0,sy),x1=Math.min(im.width,sx+sw),y1=Math.min(im.height,sy+sh);
@@ -240,8 +240,8 @@ function drawNbmMap(c,x,y,w,h,F,C){
   /* filled contours */
   const field=C.field,sc=C.scale,G=C.G,pad=2,nx=G.nx+2*pad,ny=G.ny+2*pad,v=new Float64Array(nx*ny);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const si=Math.max(0,Math.min(G.nx-1,i-pad)),sj=Math.max(0,Math.min(G.ny-1,j-pad));v[j*nx+i]=field[sj*G.nx+si]}
-  const U=4,{o,fx,fy}=upsample(v,nx,ny,U),lon0=G.lon0-pad*G.d,lat0=G.lat0-pad*G.d;
-  const conts=d3.contours().size([fx,fy]).smooth(true).thresholds(sc.levels)(Array.from(o));
+  const U=G.nx>100?2:4,{o,fx,fy}=upsample(v,nx,ny,U),lon0=G.lon0-pad*G.d,lat0=G.lat0-pad*G.d;
+  const conts=d3.contours().size([fx,fy]).smooth(true).thresholds(sc.levels.map(l=>C.isProb?l-0.5:l))(Array.from(o));
   const trace=ct=>{c.beginPath();ct.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([px,py],q)=>{const p=P(lon0+(px-0.5)/U*G.d,lat0+(py-0.5)/U*G.d);q?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}))};
   /* fills on land only (state polygons), then the terrain blended back over them so the hills show through */
   c.save();c.beginPath();GEO.states.forEach(st=>st.g.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([lo,la],i)=>{const p=P(lo,la);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()})));c.clip("nonzero");
@@ -272,7 +272,7 @@ function drawNbmMap(c,x,y,w,h,F,C){
       c.fillStyle=hi?"#ffffff":WI.navy;fnt(c,900,valP);c.textAlign="center";c.textBaseline="middle";c.fillText(val,vx+vw/2,vy+vh/2+2);c.textAlign="left";
       break}});
   /* nothing to color: say so on the map instead of leaving it bare */
-  if(!(C.max>=C.scale.levels[0])){const msg=C.isProb?"Under a 10% chance anywhere in CT":"Less than 0.10\" anywhere in CT",sub=C.win;
+  if(!(C.max>=C.scale.levels[0])){const msg=C.isProb?"Under a 5% chance anywhere in CT":"Less than 0.10\" anywhere in CT",sub=C.win;
     const px=Math.round(Math.min(46,w*0.045));fnt(c,800,px);const bw=Math.min(w-40,c.measureText(msg).width+80),bh=px*3.4,bx=x+(w-bw)/2,by=y+h*0.42-bh/2;
     c.fillStyle="rgba(11,31,58,0.94)";c.fillRect(bx,by,bw,bh);c.strokeStyle=WI.hb;c.lineWidth=3;c.strokeRect(bx,by,bw,bh);
     c.fillStyle="#ffffff";c.textAlign="center";c.textBaseline="middle";c.fillText(msg,x+w/2,by+bh*0.38);
@@ -302,9 +302,12 @@ function nbmLegend(c,x,y,w,h,C,stacked){c.fillStyle="#ffffff";c.fillRect(x,y,w,h
   let sx0,sy,sw;
   if(stacked){tracked(c,C.legendKey.join(" "),x+pad,y+20,24,0.2);sx0=x+pad;sy=y+52;sw=w-2*pad}
   else{tracked(c,C.legendKey[0],x+pad,y+h/2-30,24,0.2);tracked(c,C.legendKey[1],x+pad,y+h/2+2,24,0.2);sx0=x+190;sy=y+16;sw=w-22-(sx0-x)}
-  const gap=stacked?4:10,bw=(sw-gap*(n-1))/n,bh=stacked?38:Math.min(34,h*0.36);
-  sc.colors.forEach((col,i)=>{const bx=sx0+i*(bw+gap);c.fillStyle=col;c.fillRect(bx,sy,bw,bh);c.strokeStyle="rgba(11,31,58,0.3)";c.lineWidth=1.5;c.strokeRect(bx+0.75,sy+0.75,bw-1.5,bh-1.5);
-    c.fillStyle=WI.navy;fnt(c,800,n>8&&stacked?20:22);c.textAlign="center";c.fillText(sc.labels[i],bx+bw/2,sy+bh+(stacked?14:10));c.textAlign="left"})}
+  /* one joined bar, with a number at the start of its color */
+  const bw=sw/n,bh=stacked?38:Math.min(34,h*0.36);
+  sc.colors.forEach((col,i)=>{const bx=sx0+i*bw;c.fillStyle=col;c.fillRect(bx,sy,bw+(i<n-1?1:0),bh)});
+  c.strokeStyle="rgba(11,31,58,0.45)";c.lineWidth=1.5;c.strokeRect(sx0+0.75,sy+0.75,sw-1.5,bh-1.5);
+  sc.levels.forEach((v,i)=>{const t=sc.ticks[v];if(!t)return;const bx=sx0+i*bw;c.fillStyle=WI.navy;c.fillRect(bx-1,sy+bh,2,6);
+    fnt(c,800,22);c.textAlign=i?"center":"left";c.fillText(t,bx,sy+bh+(stacked?13:10));c.textAlign="left"})}
 function nbmCard(c,x,y,w,h,cd){if(cd.hi){c.fillStyle=WI.hb;c.fillRect(x,y,w,h);c.fillStyle=WI.navy;c.fillRect(x+6,y+6,w-12,h-12)}else{c.fillStyle="#ffffff";c.fillRect(x,y,w,h)}
   const fg=cd.hi?"#ffffff":WI.navy;c.fillStyle=fg;c.textAlign="left";c.textBaseline="middle";
   const kp=Math.round(Math.min(26,h*0.13));fnt(c,800,kp);const kw=trackedW(c,cd.k,kp,0.2);tracked(c,cd.k,x+(w-kw)/2,y+h*0.18,kp,0.2);
@@ -330,37 +333,46 @@ const midnight=k=>{const [y,m,d]=k.split("-").map(Number);for(const h of [5,4]){
 const stamp=t=>{const d=new Date(t);return `${d.toLocaleDateString("en-US",{weekday:"short",timeZone:TZ})} ${d.toLocaleTimeString("en-US",{hour:"numeric",timeZone:TZ})}`.replace(/\u202f/g," ")};
 const runName=t=>{const d=new Date(t);return `${String(d.getUTCHours()).padStart(2,"0")}Z ${d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})}`};
 
+/* amounts come on a finer grid than the odds */
+const agrid=()=>D.amount.grid||D.grid;
 /* the 6-hour periods that fall in [a,b) */
 const periodsIn=(a,b)=>D.amount.periods.filter(p=>{const m=D.amount.t0+(p.s+p.e)/2*H;return m>=a&&m<b});
-const sumField=per=>{const f=new Float64Array(D.grid.nx*D.grid.ny);per.forEach(p=>{if(p.v)for(let i=0;i<f.length;i++)f[i]+=p.v[i]/100});return f};
+const sumField=per=>{const f=new Float64Array(agrid().nx*agrid().ny);per.forEach(p=>{if(p.v)for(let i=0;i<f.length;i++)f[i]+=p.v[i]/100});return f};
 let DAYS=[];
 function setupDays(){
   const last=D.amount.t0+D.amount.periods[D.amount.periods.length-1].e*H;let k=dayKey(Date.now());DAYS=[];
   while(DAYS.length<8&&midnight(addDay(k,1))-H<=last){if(periodsIn(midnight(k),midnight(addDay(k,1))).length)DAYS.push(k);k=addDay(k,1)}
   if(!DAYS.length)return;
   /* start on the wettest day in the forecast */
-  let best=DAYS[0],bv=-1;DAYS.forEach(d=>{const f=sumField(periodsIn(midnight(d),midnight(addDay(d,1))));let s=0;points(D.grid).forEach(p=>{if(p.in)s+=f[p.k]});if(s>bv){bv=s;best=d}});
+  let best=DAYS[0],bv=-1;DAYS.forEach(d=>{const f=sumField(periodsIn(midnight(d),midnight(addDay(d,1))));let s=0;points(agrid()).forEach(p=>{if(p.in)s+=f[p.k]});if(s>bv){bv=s;best=d}});
   SG.from=SG.to=bv>0?best:DAYS[0];
   const opts=DAYS.map(d=>`<option value="${d}">${keyWd(d,{weekday:"short",month:"short",day:"numeric"})}</option>`).join("");
   ["pFrom","pTo"].forEach(id=>$(id).innerHTML=opts);$("pFrom").value=SG.from;$("pTo").value=SG.to}
 
-const PROB={levels:[10,20,30,40,50,70,90],colors:["#d9eefc","#b3dbf8","#82c1f1","#4f9fe3","#2c74c6","#174a94","#0a2558"],labels:["10%","20%","30%","40%","50%","70%","90%"]};
-/* her rain map colors (Style-guide maps/storm-set, from the Connecticut Model Center) */
-const AMT={levels:[.1,.25,.5,.75,1,1.5,2,3,4,5],colors:["#c5eec0","#8fd694","#3fae49","#1d7a34","#f3d23c","#f39a2b","#e2542a","#c0242b","#be3bb0","#8f45d1"],labels:[".10",".25",".50",".75","1","1.5","2","3","4","5+"]};
+/* odds: a blue for every 10%, with 5% and 95% at the ends */
+const PROB={levels:[5,10,20,30,40,50,60,70,80,90,95],colors:["#eef7fd","#d3eafb","#aed8f7","#84c3f2","#5aa9ea","#3a8cdb","#2570c2","#1a57a3","#123f82","#0b2a60","#061739"],
+  ticks:{5:"5",10:"10",20:"20",30:"30",40:"40",50:"50",60:"60",70:"70",80:"80",90:"90",95:"95%"}};
+/* her rain map colors (Style-guide maps/storm-set, from the Connecticut Model Center), carried past 5" and split into quarter-inch steps */
+const AMT=(()=>{const key=[[.1,"#c5eec0"],[.25,"#8fd694"],[.5,"#3fae49"],[.75,"#1d7a34"],[1,"#f3d23c"],[1.5,"#f39a2b"],[2,"#e2542a"],[3,"#b01426"],[3.5,"#74102f"],[4,"#e667c0"],[4.5,"#be3bb0"],[5,"#8f45d1"],[5.5,"#5a2ca0"],[6,"#3a1a72"],[6.5,"#8f86e0"],[7,"#c3bdf5"],[8,"#f1eeff"]];
+  const levels=[.1,.25,.5,.75];for(let v=1;v<7;v+=.25)levels.push(v);levels.push(7,8);
+  const mix=(p,q,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(p.substr(i,2),16)*(1-t)+parseInt(q.substr(i,2),16)*t).toString(16).padStart(2,"0")).join("");
+  const colors=levels.map(v=>{let i=0;while(i<key.length-2&&key[i+1][0]<=v)i++;return mix(key[i][1],key[i+1][1],Math.min(1,(v-key[i][0])/(key[i+1][0]-key[i][0])))});
+  return {levels,colors,ticks:{.1:".1",.5:".5",1:"1",2:"2",3:"3",4:"4",5:"5",6:"6",7:"7+"}}})();
 /* a forecast is never shown as a sure thing */
-const fmtPct=v=>v>=97.5?">95%":`${Math.round(v/5)*5}%`,fmtIn=v=>v<0.005?'0"':v.toFixed(v<0.995?2:1)+'"';
+const fmtPct=v=>v>=97.5?">95%":v>0&&v<2.5?"<5%":`${Math.round(v/5)*5}%`,fmtIn=v=>v<0.005?'0"':v.toFixed(v<0.995?2:1)+'"';
 
 /* returns {err} when there's nothing to show */
 function content(){
   if(!DAYS.length)return {err:"The saved NOAA run is too old. Check back after the next update."};
   const isProb=SG.v!=="amt",roll=SG.span==="days"?0:+SG.span,now=Date.now();
-  const nDays=roll?0:DAYS.indexOf(SG.to)-DAYS.indexOf(SG.from)+1,G=D.grid;let field,a,b;
+  const nDays=roll?0:DAYS.indexOf(SG.to)-DAYS.indexOf(SG.from)+1,G=isProb?D.grid:agrid();let field,a,b;
   const want0=roll?now:midnight(SG.from);
   if(isProb){
     if(nDays>3)return {err:"NOAA's odds cover up to 3 days at a time. Pick 3 days or fewer."};
     const len=roll||nDays*24;let best=null,bd=1e15;
     D.odds.windows.forEach(w=>{if(w.e-w.s!==len)return;const s=D.odds.t0+w.s*H,dd=Math.abs(s-want0);if(dd<bd-1){bd=dd;best=w}});
     if(!best||bd>8.01*H)return {err:"NOAA has no odds for that time yet. Pick other days, or check back after the next run."};
+    if(!(SG.v in best.p))return {err:"These odds aren't in the saved data yet. Check back after the next update."};
     a=D.odds.t0+best.s*H;b=D.odds.t0+best.e*H;field=Float64Array.from(best.p[SG.v]||new Float64Array(G.nx*G.ny));
   }else{
     let per;
