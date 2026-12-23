@@ -62,7 +62,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #pVar,#pSpan{flex-wrap:wrap;border-radius:16px;max-width:100%}
 #pVar button,#pSpan button{white-space:nowrap}
 .seg button{background:transparent;border:0;color:var(--muted);font-size:.8rem;padding:5px 12px;border-radius:999px}
-.seg .seg-a{display:inline-flex;align-items:center;color:var(--muted);font-size:.8rem;padding:5px 12px;border-radius:999px;text-decoration:none;white-space:nowrap}
+.seg .seg-a{display:inline-flex;font-weight:600;align-items:center;color:var(--muted);font-size:.8rem;padding:5px 12px;border-radius:999px;text-decoration:none;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .msg{font-size:.85rem;color:var(--muted);margin:6px 0 0} .msg.err{color:var(--bad)}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
@@ -314,8 +314,12 @@ function nbmCard(c,x,y,w,h,cd){if(cd.hi){c.fillStyle=WI.hb;c.fillRect(x,y,w,h);c
 /* ---------- data: saved by the repo's own precipitation job (tools/nbm_precip.py) ---------- */
 let D=null,FAILED=false;
 const H=36e5,TZ="America/New_York";
-async function loadData(){try{const r=await fetch("nbm/precip.json?t="+Math.floor(Date.now()/6e5),{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();
-    j.amount.t0=Date.parse(j.amount.run);j.odds.t0=Date.parse(j.odds.run);D=j}catch(e){FAILED=true}
+/* raw GitHub first: the hourly job's saves show up there right away, while the site copy waits for the next publish */
+const URLS=["https://raw.githubusercontent.com/weatherrach-ai/Model-blender-public-/claude/kind-bohr-oy6n1n/nbm/precip.json","nbm/precip.json"];
+async function loadData(){
+  for(const u of URLS){try{const r=await fetch(u+"?t="+Math.floor(Date.now()/6e5),{cache:"no-store"});if(!r.ok)continue;const j=await r.json();
+    j.amount.t0=Date.parse(j.amount.run);j.odds.t0=Date.parse(j.odds.run);D=j;break}catch(e){}}
+  FAILED=!D;
   if(D)setupDays();render()}
 const dayKey=t=>new Date(t).toLocaleDateString("en-CA",{timeZone:TZ});
 const keyDate=k=>new Date(k+"T12:00:00Z");
