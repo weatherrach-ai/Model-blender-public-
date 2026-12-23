@@ -272,7 +272,7 @@ function drawNbmMap(c,x,y,w,h,F,C){
       c.fillStyle=hi?"#ffffff":WI.navy;fnt(c,900,valP);c.textAlign="center";c.textBaseline="middle";c.fillText(val,vx+vw/2,vy+vh/2+2);c.textAlign="left";
       break}});
   /* nothing to color: say so on the map instead of leaving it bare */
-  if(!(C.max>=C.scale.levels[0])){const msg=C.isProb?"Under a 5% chance anywhere in CT":"Less than 0.10\" anywhere in CT",sub=C.win;
+  if(!(C.max>=C.scale.levels[C.isProb?1:0]-(C.isProb?0.5:0))){const msg=C.isProb?"Under a 10% chance anywhere in CT":"Less than 0.10\" anywhere in CT",sub=C.win;
     const px=Math.round(Math.min(46,w*0.045));fnt(c,800,px);const bw=Math.min(w-40,c.measureText(msg).width+80),bh=px*3.4,bx=x+(w-bw)/2,by=y+h*0.42-bh/2;
     c.fillStyle="rgba(11,31,58,0.94)";c.fillRect(bx,by,bw,bh);c.strokeStyle=WI.hb;c.lineWidth=3;c.strokeRect(bx,by,bw,bh);
     c.fillStyle="#ffffff";c.textAlign="center";c.textBaseline="middle";c.fillText(msg,x+w/2,by+bh*0.38);
@@ -349,19 +349,10 @@ function setupDays(){
   const opts=DAYS.map(d=>`<option value="${d}">${keyWd(d,{weekday:"short",month:"short",day:"numeric"})}</option>`).join("");
   ["pFrom","pTo"].forEach(id=>$(id).innerHTML=opts);$("pFrom").value=SG.from;$("pTo").value=SG.to}
 
-/* odds: a blue for every 10%, with 5% and 95% at the ends */
-const PROB={levels:[5,10,20,30,40,50,60,70,80,90,95],colors:["#eef7fd","#d3eafb","#aed8f7","#84c3f2","#5aa9ea","#3a8cdb","#2570c2","#1a57a3","#123f82","#0b2a60","#061739"],
-  ticks:{5:"5",10:"10",20:"20",30:"30",40:"40",50:"50",60:"60",70:"70",80:"80",90:"90",95:"95%"}};
+/* odds: her WeatherBELL-style probability scale, one color for every 10%, white under 10%. Same scale on every chance map. */
+const PROB={levels:[0,10,20,30,40,50,60,70,80,90],colors:["#ffffff","#5e4ea3","#3289bd","#66c3a5","#abdda5","#ffffbf","#ffe18b","#fdaf60","#f56c42","#9f0042"],
+  ticks:{0:"0",10:"10",20:"20",30:"30",40:"40",50:"50",60:"60",70:"70",80:"80",90:"90+"}};
 /* her rain map colors (Style-guide maps/storm-set, from the Connecticut Model Center), carried past 5" and split into quarter-inch steps */
-/* each chance map has its own color family so 1", 2" and so on can't be mixed up; the top end stays bright enough to tell apart at 95% */
-const PROBC={"1":["#ebf5fe","#cfe8ff","#b6dafd","#98cbfd","#77b9fd","#4ea5ff","#2190fb","#077ce8","#0069cf","#0157b4","#024599"],
-  "0.5":["#eaf8e9","#d2eecf","#b8e4b3","#9cd896","#7ecb76","#5eba55","#3ca933","#179809","#0f8303","#096f00","#065b00"],
-  "2":["#f7f0fe","#edddfe","#e3c9fe","#d8b3fe","#cb9bfa","#bb83f2","#ab6be7","#9955d8","#8742c4","#7333ac","#5f2791"],
-  "3":["#feeff5","#fed8e9","#fec2de","#fba8d2","#f58dc4","#e972b4","#db57a5","#c93e94","#b42883","#9c1671","#820d5e"],
-  "4":["#fff1e5","#fedec4","#fecaa2","#fcb37d","#f89a55","#ee8027","#db6b02","#c25c08","#aa4d06","#923e05","#7b3000"],
-  "5":["#e1f9f7","#bff0ec","#95e7e3","#60dcd9","#07cecc","#0ab8b9","#06a3a5","#098f91","#017b7f","#0c686b","#025559"],
-  "6":["#fef0ee","#fedbd7","#fec6c1","#fdaea9","#f79592","#ec7a7d","#de6169","#cd4959","#b7354c","#9f2540","#851b36"]};
-const probScale=v=>PROBC[v]?{...PROB,colors:PROBC[v]}:PROB;
 const AMT=(()=>{const key=[[.1,"#c5eec0"],[.25,"#8fd694"],[.5,"#3fae49"],[.75,"#1d7a34"],[1,"#f3d23c"],[1.5,"#f39a2b"],[2,"#e2542a"],[3,"#b01426"],[3.5,"#74102f"],[4,"#e667c0"],[4.5,"#be3bb0"],[5,"#8f45d1"],[5.5,"#5a2ca0"],[6,"#3a1a72"],[6.5,"#8f86e0"],[7,"#c3bdf5"],[8,"#f1eeff"]];
   const levels=[.1,.25,.5,.75];for(let v=1;v<7;v+=.25)levels.push(v);levels.push(7,8);
   const mix=(p,q,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(p.substr(i,2),16)*(1-t)+parseInt(q.substr(i,2),16)*t).toString(16).padStart(2,"0")).join("");
@@ -394,7 +385,7 @@ function content(){
   const at=(lon,lat)=>gridAt(G,field,lon,lat),hf=at(-72.673,41.766),nh=at(-72.928,41.308),dry=isProb?2.5:0.005,fmt=isProb?fmtPct:fmtIn;
   const q=SG.v==="0.5"?'½"':SG.v+'"',win=`${stamp(a)} – ${stamp(b)}`.toUpperCase();
   const say=(x,pl)=>isProb?(x<dry?"Very unlikely":x<30?"Low chance":x<60?"Possible":"Likely"):x<dry?"Stays dry":pl;
-  return {G,field,at,fmt,dry,isProb,max:mx,win,near,scale:isProb?probScale(SG.v):AMT,
+  return {G,field,at,fmt,dry,isProb,max:mx,win,near,scale:isProb?PROB:AMT,
     head:isProb?`CHANCE OF ${q} PRECIPITATION`:"TOTAL PRECIPITATION",
     strip:(roll?`NEXT ${roll} HRS · `:"")+win+(isProb?` · ${q} OR MORE`:" · INCHES"),
     src:`NOAA National Blend of Models · ${runName(isProb?D.odds.t0:D.amount.t0)} run · total precipitation`,
