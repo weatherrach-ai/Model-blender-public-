@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Storm Totals</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--line:#d9dfe7;--fg:#15202e;--muted:#5b6776;--accent:#0f6bd6;--warn:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1520;--panel:#162131;--line:#26354a;--fg:#e8eef6;--muted:#9fb0c4;--accent:#5ba6ff;--warn:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px 40px}
+a{color:var(--accent)}
+h1{margin:6px 0 4px;font-size:1.8rem}h2{margin:28px 0 8px;font-size:1.2rem}
+#when{margin:0 0 6px;color:var(--muted)}#when.old{color:var(--warn);font-weight:600}
+img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:10px;background:var(--panel)}
+.full{display:inline-block;padding:10px 0}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}th{color:var(--muted);font-weight:600}td.n{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}td.t{white-space:nowrap}
+.note{color:var(--muted);font-size:.88rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="index.html">‹ Weather Model Tools</a>
+  <h1>Storm Totals</h1>
+  <p id="when">Loading the latest reports…</p>
+  <h2>Rain so far</h2>
+  <img id="rain" alt="Map of measured rain totals in Connecticut">
+  <a class="full" id="rainf" target="_blank" rel="noopener">Open full size</a>
+  <h2>Peak gusts so far</h2>
+  <img id="gust" alt="Map of peak wind gusts in Connecticut">
+  <a class="full" id="gustf" target="_blank" rel="noopener">Open full size</a>
+  <h2>Where each number comes from</h2>
+  <div class="scroll"><table><thead><tr><th>Town</th><th>Report</th><th>Time</th><th>Source</th></tr></thead><tbody id="src"></tbody></table></div>
+  <p class="note" id="off"></p>
+  <p class="note">Measured reports, not forecasts. Preliminary. Colors between towns are estimates: NOAA radar rainfall adjusted to the airport gauges, and gusts blended between reports. Reports from airports, the National Weather Service, co-op stations and CoCoRaHS observers.</p>
+</div>
+<script>
+const B='https://raw.githubusercontent.com/weatherrach-ai/maximport/main/storm/',$=i=>document.getElementById(i);let made='';
+const tm=(s,day)=>new Date(s).toLocaleString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',...(day?{weekday:'short'}:{})});
+async function load(){
+  let s;try{s=await(await fetch(B+'status.json?t='+Math.floor(Date.now()/60000))).json()}catch(e){$('when').textContent='Could not load the latest reports. Trying again in a minute.';$('when').className='old';return}
+  const over=Date.now()>new Date(s.end),m=Math.round((Date.now()-new Date(s.asof))/60000),old=!over&&m>60;
+  $('when').className=old?'old':'';$('when').textContent=over?`Final reports, as of ${tm(s.asof,1)}.`:`Reports as of ${tm(s.asof)}, ${m} minute${m==1?'':'s'} ago.`+(old?' Updates are running late, so check before using.':'');
+  if(s.made===made)return;made=s.made;const q='?t='+encodeURIComponent(made);
+  for(const[k,f]of[['rain','rain-so-far.jpg'],['gust','peak-gusts-so-far.jpg']]){$(k).src=B+f+q;$(k+'f').href=B+f+q}
+  const b=$('src');b.textContent='';for(const r of [...s.towns].sort((a,c)=>(c.map>a.map)-(c.map<a.map)||c.value-a.value)){const t=document.createElement('tr');for(const[v,c]of[[r.town],[r.map=='rain'?r.value.toFixed(2)+'"':r.value+' mph','n'],[tm(r.time,1),'t'],[r.source]]){const d=document.createElement('td');d.textContent=v;if(c)d.className=c;t.append(d)}b.append(t)}
+  $('off').textContent=s.left_off.length?'Left off the maps: '+s.left_off.map(x=>x.town+' ('+x.why+')').join(', ')+'.':''}
+load();setInterval(load,60000);document.addEventListener('visibilitychange',()=>document.hidden||load());
+</script>
+</body>
+</html>
