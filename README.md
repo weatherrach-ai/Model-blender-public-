@@ -1,6 +1,6 @@
 # Hartford Weather Model Tools
 
-Five single-page forecasting tools for Hartford and Connecticut, served with GitHub Pages:
+Single-page forecasting tools for Hartford and Connecticut, served with GitHub Pages:
 
 - `index.html`: home page linking the tools
 - `snowfall-forecast.html`: snow odds, sticking, timing, and 16:9 / 4:5 / 9:16 graphics (Connecticut map, blend map, boom or bust, CT close-up)
@@ -37,3 +37,12 @@ It shares no data with the snow card and makes no Open-Meteo requests.
 - The odds are used as published and never added across windows. The page picks the window closest to the days chosen and prints its exact hours
 - If NOAA has no 1/2" odds for a 72-hour window, that one is read from NOAA's 72-hour percentiles
 - Amount colors are the rain scale in the Style-guide repo's `maps/storm-set`
+
+## Connecticut Model Center
+
+`model-center/` is the public version of Rachel's Model Center. It has no Google WeatherNext data, because Google's terms limit that to internal use. Do not add it here. It makes no Open-Meteo requests.
+
+- Refresh: Actions → Refresh Model Center → Run workflow. It takes about 10 minutes and never runs on a schedule. The page itself links to that button
+- `.github/workflows/model-center.yml` runs `tools/model-center/collect.py` (town data) and `ctmap.py` (CT map grid), then saves `data.json` and `ctmap.json`
+- It uses each ensemble's newest 00Z run, with NWS and NBM as of the time it runs. If fewer than 3 ensembles load, the old data stays up
+- Font: Proxima Nova when the computer has it installed, otherwise Figtree (free, see `figtree-LICENSE.txt`). Never add the Proxima Nova files, this repo is public
