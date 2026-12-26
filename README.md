@@ -37,6 +37,7 @@ It shares no data with the snow card and makes no Open-Meteo requests.
 - The odds are used as published and never added across windows. The page picks the window closest to the days chosen and prints its exact hours
 - If NOAA has no 1/2" odds for a 72-hour window, that one is read from NOAA's 72-hour percentiles
 - Amount colors are the rain scale in the Style-guide repo's `maps/storm-set`
+- When the highest total in Connecticut is under 3", the amount map uses the blue/green/gold low-wind gust colors instead (Style-guide `low_wind_colors.json`), one color per quarter inch up to 2"
 
 ## Connecticut Model Center
 

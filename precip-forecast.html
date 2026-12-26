@@ -245,7 +245,7 @@ function drawNbmMap(c,x,y,w,h,F,C){
   const trace=ct=>{c.beginPath();ct.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([px,py],q)=>{const p=P(lon0+(px-0.5)/U*G.d,lat0+(py-0.5)/U*G.d);q?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}))};
   /* fills on land only (state polygons), then the terrain blended back over them so the hills show through */
   c.save();c.beginPath();GEO.states.forEach(st=>st.g.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([lo,la],i)=>{const p=P(lo,la);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()})));c.clip("nonzero");
-  c.globalAlpha=0.85;conts.forEach((ct,li)=>{if(!ct.coordinates.length)return;trace(ct);c.fillStyle=sc.colors[li];c.fill("evenodd")});c.globalAlpha=1;
+  c.globalAlpha=C.isProb?0.85:0.96;conts.forEach((ct,li)=>{if(!ct.coordinates.length)return;trace(ct);c.fillStyle=sc.colors[li];c.fill("evenodd");if(sc===AMT_LOW){c.strokeStyle="rgba(2,46,103,0.55)";c.lineWidth=2;c.lineJoin="round";c.stroke()}});c.globalAlpha=1;
   if(WIMG.relief){c.globalCompositeOperation="soft-light";c.globalAlpha=0.7;drawClipped(c,WIMG.relief,sx,sy,cw,ch,x,y,w,h);c.globalAlpha=1;c.globalCompositeOperation="source-over"}
   c.restore();
   /* county lines, then state borders */
@@ -307,7 +307,7 @@ function nbmLegend(c,x,y,w,h,C,stacked){c.fillStyle="#ffffff";c.fillRect(x,y,w,h
   sc.colors.forEach((col,i)=>{const bx=sx0+i*bw;c.fillStyle=col;c.fillRect(bx,sy,bw+(i<n-1?1:0),bh)});
   c.strokeStyle="rgba(11,31,58,0.45)";c.lineWidth=1.5;c.strokeRect(sx0+0.75,sy+0.75,sw-1.5,bh-1.5);
   sc.levels.forEach((v,i)=>{const t=sc.ticks[v];if(!t)return;const bx=sx0+i*bw;c.fillStyle=WI.navy;c.fillRect(bx-1,sy+bh,2,6);
-    fnt(c,800,22);c.textAlign=i?"center":"left";c.fillText(t,bx,sy+bh+(stacked?13:10));c.textAlign="left"})}
+    fnt(c,800,sc===AMT_LOW?19:22);c.textAlign=i?"center":"left";c.fillText(t,bx,sy+bh+(stacked?13:10));c.textAlign="left"})}
 function nbmCard(c,x,y,w,h,cd){if(cd.hi){c.fillStyle=WI.hb;c.fillRect(x,y,w,h);c.fillStyle=WI.navy;c.fillRect(x+6,y+6,w-12,h-12)}else{c.fillStyle="#ffffff";c.fillRect(x,y,w,h)}
   const fg=cd.hi?"#ffffff":WI.navy;c.fillStyle=fg;c.textAlign="left";c.textBaseline="middle";
   const kp=Math.round(Math.min(26,h*0.13));fnt(c,800,kp);const kw=trackedW(c,cd.k,kp,0.2);tracked(c,cd.k,x+(w-kw)/2,y+h*0.18,kp,0.2);
@@ -358,6 +358,9 @@ const AMT=(()=>{const key=[[.1,"#c5eec0"],[.25,"#8fd694"],[.5,"#3fae49"],[.75,"#
   const mix=(p,q,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(p.substr(i,2),16)*(1-t)+parseInt(q.substr(i,2),16)*t).toString(16).padStart(2,"0")).join("");
   const colors=levels.map(v=>{let i=0;while(i<key.length-2&&key[i+1][0]<=v)i++;return mix(key[i][1],key[i+1][1],Math.min(1,(v-key[i][0])/(key[i+1][0]-key[i][0])))});
   return {levels,colors,ticks:{.1:".1",.5:".5",1:"1",2:"2",3:"3",4:"4",5:"5",6:"6",7:"7+"}}})();
+/* under 3": her blue / green / gold low-wind gust colors (Style-guide low_wind_colors.json), a clearly different color every quarter inch */
+const AMT_LOW={levels:[.1,.25,.5,.75,1,1.25,1.5,1.75,2,2.5],colors:["#1F3FA8","#2F62D0","#4388EA","#7CC4FF","#16803A","#35B84A","#A4EE8C","#FFD873","#FF9A1F","#E2542A"],
+  ticks:{.1:".1",.25:".25",.5:".5",.75:".75",1:"1",1.25:"1.25",1.5:"1.5",1.75:"1.75",2:"2",2.5:"2.5+"}};
 /* a forecast is never shown as a sure thing */
 const fmtPct=v=>v>=97.5?">95%":v>0&&v<2.5?"<5%":`${Math.round(v/5)*5}%`,fmtIn=v=>v<0.005?'0"':v.toFixed(v<0.995?2:1)+'"';
 
@@ -385,7 +388,7 @@ function content(){
   const at=(lon,lat)=>gridAt(G,field,lon,lat),hf=at(-72.673,41.766),nh=at(-72.928,41.308),dry=isProb?2.5:0.005,fmt=isProb?fmtPct:fmtIn;
   const q=SG.v==="0.5"?'½"':SG.v+'"',win=`${stamp(a)} – ${stamp(b)}`.toUpperCase();
   const say=(x,pl)=>isProb?(x<dry?"Very unlikely":x<30?"Low chance":x<60?"Possible":"Likely"):x<dry?"Stays dry":pl;
-  return {G,field,at,fmt,dry,isProb,max:mx,win,near,scale:isProb?PROB:AMT,
+  return {G,field,at,fmt,dry,isProb,max:mx,win,near,scale:isProb?PROB:mx<3?AMT_LOW:AMT,
     head:isProb?`CHANCE OF ${q} PRECIPITATION`:"TOTAL PRECIPITATION",
     strip:(roll?`NEXT ${roll} HRS · `:"")+win+(isProb?` · ${q} OR MORE`:" · INCHES"),
     src:`NOAA National Blend of Models · ${runName(isProb?D.odds.t0:D.amount.t0)} run · total precipitation`,
