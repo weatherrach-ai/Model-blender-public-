@@ -9,6 +9,7 @@ warnings.filterwarnings('ignore')
 ET=ZoneInfo('America/New_York');UTC=dt.timezone.utc;NDAY=14;H=dt.timedelta(hours=1)
 UA={'User-Agent':'ct-model-center (FOX61 weather)'}
 now=dt.datetime.now(ET);T0=dt.datetime(now.year,now.month,now.day,6,tzinfo=UTC) # model days run 06Z to 06Z (1 AM EST)
+END=T0+dt.timedelta(days=NDAY);WIN=[T0,END];TEMPS=True # WIN: the hours being added up right now, see newest()
 DAYS=[(now.date()+dt.timedelta(days=i)) for i in range(NDAY)]
 CITIES=[
 ('Hartford',41.94,-72.68,'KBDL',('BDL','Bradley Airport'),('BDL','Bradley Airport'),('BDLthr','Hartford area')),
@@ -36,18 +37,21 @@ F=lambda c:c*9/5+32
 _W={}
 EC='https://storage.googleapis.com/ecmwf-open-data'
 # ---------- grid helpers: bilinear to each town ----------
-_M=None
+import threading
+_M=None;_ML=threading.Lock()
 def land(lat,lon):
     """land fraction from ECMWF's own mask, so shoreline towns do not read points out in the Sound"""
     global _M
-    if _M is None:
-        _M=0
+    with _ML: # downloads run in threads: the first one in loads it, the rest wait
+      if _M is None:
+        M=0
         for b in range(3):
             i=dt.datetime(now.year,now.month,now.day,tzinfo=UTC)-dt.timedelta(days=b);u=f"{EC}/{i:%Y%m%d}/00z/aifs-single/0p25/oper/{i:%Y%m%d}000000-0h-oper-fc"
             try:
                 x=[q for q in(json.loads(l) for l in raw(u+'.index').decode().splitlines()) if q['param']=='lsm'][0]
-                g=ec.codes_new_from_message(raw(u+'.grib2',(x['_offset'],x['_offset']+x['_length']-1)));_M=(ec.codes_get_values(g).reshape(721,1440),ec.codes_get(g,'longitudeOfFirstGridPointInDegrees'));break
+                g=ec.codes_new_from_message(raw(u+'.grib2',(x['_offset'],x['_offset']+x['_length']-1)));M=(ec.codes_get_values(g).reshape(721,1440),ec.codes_get(g,'longitudeOfFirstGridPointInDegrees'));break
             except Exception as e:print('mask',e)
+        _M=M
     if _M==0:raise RuntimeError('no land mask')
     return float(_M[0][round((90-lat)*4),round(((lon-_M[1])%360)*4)%1440])
 def wts(c,la0,la1,lo0,lo1):
@@ -65,13 +69,16 @@ def pts_grid(buf):
         k=lambda x:ec.codes_get(g,x)
         ni,nj=k('Ni'),k('Nj');la0,lo0=k('latitudeOfFirstGridPointInDegrees'),k('longitudeOfFirstGridPointInDegrees')
         dx,dy=k('iDirectionIncrementInDegrees'),k('jDirectionIncrementInDegrees')*(1 if k('jScansPositively') else -1)
-        v=ec.codes_get_values(g).reshape(nj,ni);r=[]
-        for c in CITIES:
-            y=(c[1]-la0)/dy;x=((c[2]-lo0)%360)/dx;j,q=int(y),int(x);q2=(q+1)%ni;L0=(lo0+q*dx+180)%360-180
-            w=_W.setdefault((c[0],la0,dy,lo0,dx),None) or wts(c,la0+j*dy,la0+(j+1)*dy,L0,L0+dx);_W[c[0],la0,dy,lo0,dx]=w
-            r.append(w[0]*v[j,q]+w[1]*v[j,q2]+w[2]*v[j+1,q]+w[3]*v[j+1,q2])
+        key=(la0,dy,lo0,dx,nj,ni)
+        if key not in _W:
+            Q=[]
+            for c in CITIES:
+                y=(c[1]-la0)/dy;x=((c[2]-lo0)%360)/dx;j,q=int(y),int(x);q2=(q+1)%ni;L0=(lo0+q*dx+180)%360-180
+                w=wts(c,la0+j*dy,la0+(j+1)*dy,L0,L0+dx);Q.append(([j*ni+q,j*ni+q2,(j+1)*ni+q,(j+1)*ni+q2],w))
+            _W[key]=(np.array([a for a,_ in Q]),np.array([b for _,b in Q]))
+        I,W=_W[key];r=(ec.codes_get_values(g)[I]*W).sum(1)
         m=ec.codes_get(g,'perturbationNumber') if ec.codes_is_defined(g,'perturbationNumber') else 0
-        out.append((m,str(k('stepRange')),np.array(r)*(1000 if k('units')=='m of water equivalent' else 1)));ec.codes_release(g)
+        out.append((m,str(k('stepRange')),r*(1000 if k('units') in('m of water equivalent','m') else 1)));ec.codes_release(g)
     return out
 def store(b,p):
     r=icechunk.Repository.open(icechunk.s3_storage(bucket=b,prefix=p,region='us-west-2',anonymous=True))
@@ -92,26 +99,58 @@ def zpts(ds,init,names):
             r.append(w[0]*a[...,j0,q0]+w[1]*a[...,j0,q0+1]+w[2]*a[...,j1,q0]+w[3]*a[...,j1,q0+1])
         out[n]=np.stack(r,-1)
     return lead,out
-def latest00(ds):
-    t=[x for x in ds.init_time.values.astype('datetime64[s]').astype(int)[-12:] if x%86400==0][-1]
-    return dt.datetime.fromtimestamp(int(t),UTC)
+def cycles(*hours):
+    """run times of the last two days, newest first"""
+    t=dt.datetime(now.year,now.month,now.day,tzinfo=UTC)+dt.timedelta(days=1);a=[t-6*k*H for k in range(13)]
+    return [x for x in a if x.hour in hours and x<=now]
+def edges(init):
+    """[(day, first hour, last hour)] of the model days inside WIN, as hours into the run"""
+    o=[]
+    for i in range(NDAY):
+        a=max(T0+24*i*H,WIN[0]);b=min(T0+24*(i+1)*H,WIN[1])
+        if b>a:o.append((i,int((a-init)/H),int((b-init)/H)))
+    return o
+def bounds(init):return sorted({x for _,s,e in edges(init) for x in(s,e)})
 def agg(lead,init,a,how,snap=False):
     """a [member, lead, town] -> [member, day, town]; a day needs every step through its end"""
-    off=int((T0-init)/H);R=np.full((a.shape[0],NDAY,a.shape[2]),np.nan)
-    for i in range(NDAY):
-        s,e=off+24*i,off+24*(i+1);w=(lead>=s)&(lead<e) if snap else (lead>s)&(lead<=e)
+    R=np.full((a.shape[0],NDAY,a.shape[2]),np.nan)
+    for i,s,e in edges(init):
+        w=(lead>=s)&(lead<e) if snap else (lead>s)&(lead<=e)
         if (e-6 if snap else e) not in lead:continue
         x=a[:,w]
         if np.isnan(x).any():continue
         R[:,i]=getattr(x,how)(axis=1)
     return R
-def bounds(init):return [int((T0-init)/H)+24*i for i in range(NDAY+1)]
 def diff(cum,init):
     """cum {step: [member, town]} -> [member, day, town]"""
-    b=bounds(init);n=next(iter(cum.values())).shape[0];R=np.full((n,NDAY,len(CITIES)),np.nan)
-    for i in range(NDAY):
-        if b[i+1] in cum and(b[i] in cum or b[i]==0):R[:,i]=np.maximum(0,cum[b[i+1]]-(cum[b[i]] if b[i] else 0))
+    n=next(iter(cum.values())).shape[0];R=np.full((n,NDAY,len(CITIES)),np.nan)
+    for i,s,e in edges(init):
+        if e in cum and(s in cum or s==0):R[:,i]=np.maximum(0,cum[e]-(cum[s] if s else 0))
     return R
+def whole(A):
+    """a run that is still loading has holes in its first week: refuse it"""
+    if any(np.isnan(A[k][:,i]).any() for k in(2,3) for i,s,e in edges(WIN[0]) if i<8):raise RuntimeError('run not complete')
+    return A
+def newest(f,runs):
+    """newest finished run. f(init) -> highs, lows, precip, snow as [member, day, town] inside WIN.
+    A run that starts partway through today has no early hours, so those come from the run before the day began."""
+    for i in runs:
+        try:
+            WIN[:]=[max(T0,i),END];A=whole(f(i))
+            if i>T0:
+                WIN[:]=[T0,i];B=None
+                for b in runs:
+                    if b>T0:continue
+                    try:B=whole(f(b));break
+                    except Exception as x:print('  early hours',b.strftime('%HZ %b %-d'),repr(x)[:160],flush=True)
+                if B is None:raise RuntimeError('no run for the early hours of today')
+                A=[a.copy() for a in A];n=min(A[2].shape[0],B[2].shape[0])
+                A=[a[:n] for a in A]
+                for k,h in enumerate((np.maximum,np.minimum,np.add,np.add)):A[k][:,0]=h(A[k][:,0],B[k][:n,0])
+            return i,pack(*A)
+        except Exception as x:print('  skipped',i.strftime('%HZ %b %-d'),repr(x)[:160],flush=True)
+        finally:WIN[:]=[T0,END]
+    raise RuntimeError('no finished run')
 IN=1/25.4
 def pack(hi,lo,pr,sn):
     ok=lambda v,f:None if np.isnan(v) else f(v);o=[]
@@ -124,44 +163,90 @@ def pack(hi,lo,pr,sn):
     return o
 # ---------- sources ----------
 EC='https://storage.googleapis.com/ecmwf-open-data'
-def ec_snow(init,model,kinds,stream='enfo'):
-    """ECMWF open data 'sf' (snowfall water, accumulated) at day boundaries -> {step: [member, town] mm}"""
-    def one(s):
-        got={}
+_X={}
+def ec_get(init,model,param,steps,kinds,stream='enfo'):
+    """ECMWF open data, one surface field -> {step: [member, town]}. Gusts are 10fg, but 10fg3 from hour 93 to 144."""
+    def index(a):
+        if a not in _X:_X[a]=[json.loads(x) for x in raw(a+'.index').decode().splitlines() if x.strip()]
+        return _X[a]
+    def files(s):
         for kind in kinds:
             st='oper' if kind=='fc' else stream
-            u=f"{EC}/{init:%Y%m%d}/{init:%H}z/{model}/0p25/{st}/{init:%Y%m%d%H}0000-{s}h-{st}-{kind}"
-            L=[json.loads(x) for x in raw(u+'.index').decode().splitlines() if x.strip()]
-            L=[x for x in L if x['param']=='sf' and x['levtype']=='sfc']
-            for x in L:
-                g=pts_grid(raw(u+'.grib2',(x['_offset'],x['_offset']+x['_length']-1)))[0]
-                got[int(x.get('number',0) or 0)]=g[2]
-        return s,np.stack([got[m] for m in sorted(got)])
-    steps=[b for b in bounds(init) if 0<b<=360]
-    with ThreadPoolExecutor(8) as p:return dict(p.map(one,steps))
+            yield f"{EC}/{init:%Y%m%d}/{init:%H}z/{model}/0p25/{st}/{init:%Y%m%d%H}0000-{s}h-{st}-{kind}"
+    def one(a):
+        s,u,x=a;return s,int(x.get('number',0) or 0),pts_grid(raw(u+'.grib2',(x['_offset'],x['_offset']+x['_length']-1)))[0][2]
+    with ThreadPoolExecutor(16) as p:
+        F_=[(s,u) for s in steps for u in files(s)];list(p.map(lambda a:index(a[1]),F_))
+        got={}
+        for s,m,v in p.map(one,[(s,u,x) for s,u in F_ for x in index(u) if x['param'] in(param,param+'3') and x['levtype']=='sfc']):got.setdefault(s,{})[m]=v
+    return {s:np.stack([g[m] for m in sorted(g)]) for s,g in got.items()}
+def ec_snow(init,model,kinds):return ec_get(init,model,'sf',[b for b in bounds(init) if 0<b<=360],kinds)
 def rate(lead,a):
     step=np.diff(lead,prepend=0)*3600.0;return a*step[None,:,None]
-def euro():
-    ds=store('dynamical-ecmwf-ifs-ens','ecmwf-ifs-ens-forecast-15-day-0-25-degree/v0.1.0.icechunk/');i=latest00(ds)
-    L,z=zpts(ds,i,['temperature_2m','precipitation_surface']);t=z['temperature_2m']
-    sn=diff(ec_snow(i,'ifs',['fc','ef']),i);p=rate(L,z['precipitation_surface'])
-    return i,pack(agg(L,i,t,'max',True),agg(L,i,t,'min',True),agg(L,i,p,'sum'),sn)
-def euroai():
-    ds=store('dynamical-ecmwf-aifs-ens','ecmwf-aifs-ens-forecast/v0.1.0.icechunk/');i=latest00(ds)
-    L,z=zpts(ds,i,['temperature_2m','precipitation_surface']);t=z['temperature_2m']
-    return i,pack(agg(L,i,t,'max',True),agg(L,i,t,'min',True),agg(L,i,rate(L,z['precipitation_surface']),'sum'),diff(ec_snow(i,'aifs-ens',['cf','pf']),i))
-def aifs1():
-    ds=store('dynamical-ecmwf-aifs-single','ecmwf-aifs-single-forecast/v0.1.0.icechunk/');i=latest00(ds)
-    L,z=zpts(ds,i,['temperature_2m','precipitation_surface']);t=z['temperature_2m']
-    return i,pack(agg(L,i,t,'max',True),agg(L,i,t,'min',True),agg(L,i,rate(L,z['precipitation_surface']),'sum'),diff(ec_snow(i,'aifs-single',['fc']),i))
-def noaa(b,p):
-    ds=store(b,p);i=latest00(ds);L,z=zpts(ds,i,['maximum_temperature_2m','minimum_temperature_2m','precipitation_surface','categorical_snow_surface'])
-    if np.isnan(z['precipitation_surface'][:,(L>0)&(L<=240)]).any(): # still filling: use the day before
-        i-=dt.timedelta(days=1);L,z=zpts(ds,i,list(z))
+def series(got):
+    L=sorted(got);return np.array(L),np.stack([got[s] for s in L],1)
+def none(a):return np.full_like(a,np.nan)
+def ec_steps(init):
+    """3-hourly to 144, then 6-hourly, inside WIN"""
+    e=edges(init);return [s for s in[*range(0,145,3),*range(150,361,6)] if e[0][1]<=s<=e[-1][2]]
+EURO=('dynamical-ecmwf-ifs-ens','ecmwf-ifs-ens-forecast-15-day-0-25-degree/v0.1.0.icechunk/')
+GEFS=('dynamical-noaa-gefs','noaa-gefs-forecast-35-day/v0.2.0.icechunk/')
+def euro_ready(i):
+    d=f"{EC}/{i:%Y%m%d}/{i:%H}z/ifs/0p25"
+    for k,e in(('enfo','ef'),('oper','fc')):raw(f"{d}/{k}/{i:%Y%m%d%H}0000-360h-{k}-{e}.index",(0,9),tries=2)
+def euro_run(i):
+    """dynamical.org keeps the 00Z runs in a form that loads fast. 12Z comes straight from ECMWF."""
+    if i.hour==0:
+        try:
+            L,z=zpts(store(*EURO),i,['temperature_2m','precipitation_surface']);t=z['temperature_2m']
+            return whole([agg(L,i,t,'max',True),agg(L,i,t,'min',True),agg(L,i,rate(L,z['precipitation_surface']),'sum'),diff(ec_snow(i,'ifs',['fc','ef']),i)])
+        except Exception as x:print('  dynamical euro',repr(x)[:120],flush=True)
+    euro_ready(i);K=['fc','ef'];pr=diff(ec_get(i,'ifs','tp',[b for b in bounds(i) if 0<b<=360],K),i);sn=diff(ec_snow(i,'ifs',K),i)
+    if not TEMPS:return [none(pr),none(pr),pr,sn]
+    L,t=series(ec_get(i,'ifs','2t',ec_steps(i),K));t=t-273.15
+    return [agg(L,i,t,'max',True),agg(L,i,t,'min',True),pr,sn]
+def euro():return newest(euro_run,cycles(0,12)) # 06Z and 18Z stop at 6 days
+def aifs(b,p,model,kinds):
+    ds=store(b,p)
+    def f(i):
+        L,z=zpts(ds,i,['temperature_2m','precipitation_surface']);t=z['temperature_2m']
+        return [agg(L,i,t,'max',True),agg(L,i,t,'min',True),agg(L,i,rate(L,z['precipitation_surface']),'sum'),diff(ec_snow(i,model,kinds),i)]
+    return newest(f,cycles(0,6,12,18))
+def euroai():return aifs('dynamical-ecmwf-aifs-ens','ecmwf-aifs-ens-forecast/v0.1.0.icechunk/','aifs-ens',['cf','pf'])
+def aifs1():return aifs('dynamical-ecmwf-aifs-single','ecmwf-aifs-single-forecast/v0.1.0.icechunk/','aifs-single',['fc'])
+def noaa(b,p,i):
+    L,z=zpts(store(b,p),i,['maximum_temperature_2m','minimum_temperature_2m','precipitation_surface','categorical_snow_surface'])
     pr=rate(L,z['precipitation_surface'])
-    return i,pack(agg(L,i,z['maximum_temperature_2m'],'max'),agg(L,i,z['minimum_temperature_2m'],'min'),agg(L,i,pr,'sum'),agg(L,i,pr*np.clip(z['categorical_snow_surface'],0,1),'sum'))
-gefs=lambda:noaa('dynamical-noaa-gefs','noaa-gefs-forecast-35-day/v0.2.0.icechunk/')
-gfs=lambda:noaa('dynamical-noaa-gfs','noaa-gfs-forecast/v0.2.7.icechunk/')
+    return whole([agg(L,i,z['maximum_temperature_2m'],'max'),agg(L,i,z['minimum_temperature_2m'],'min'),agg(L,i,pr,'sum'),agg(L,i,pr*np.clip(z['categorical_snow_surface'],0,1),'sum')])
+MEM=['gec00']+[f'gep{m:02d}' for m in range(1,31)]
+def gefs_url(i,m,s):
+    d=f'https://noaa-gefs-pds.s3.amazonaws.com/gefs.{i:%Y%m%d}/{i:%H}/atmos/'
+    return d+(f'pgrb2sp25/{m}.t{i:%H}z.pgrb2s.0p25.f{s:03d}' if s<=240 else f'pgrb2ap5/{m}.t{i:%H}z.pgrb2a.0p50.f{s:03d}')
+def gefs_get(i,names,steps):
+    """NOAA's own GEFS files -> {field: (hours, [member, hour, town])}"""
+    def one(a):
+        n,m,s=a;u=gefs_url(i,m,s);I=[x.split(':') for x in raw(u+'.idx').decode().splitlines()];o=[]
+        for v,lev in names:
+            q=next(k for k,x in enumerate(I) if x[3]==v and x[4]==lev);end=int(I[q+1][1])-1 if q+1<len(I) else int(I[q][1])+4000000
+            g=pts_grid(raw(u,(int(I[q][1]),end)))[0]
+            if v!='GUST' and g[1]!=f'{s-6}-{s}':raise RuntimeError(f'{v} window {g[1]}')
+            o.append(g[2])
+        return o
+    with ThreadPoolExecutor(24) as p:R=list(p.map(one,[(n,m,s) for n,m in enumerate(MEM) for s in steps]))
+    A=np.array(R).reshape(len(MEM),len(steps),len(names),-1);return {v[0]:A[:,:,k] for k,v in enumerate(names)}
+def gefs_ready(i):
+    with ThreadPoolExecutor(16) as p:list(p.map(lambda m:raw(gefs_url(i,m,384)+'.idx',(0,9),tries=2),MEM))
+def gefs_run(i):
+    """00Z loads fast from dynamical.org. Other runs come straight from NOAA."""
+    if i.hour==0:
+        try:return noaa(*GEFS,i)
+        except Exception as x:print('  dynamical gefs',repr(x)[:120],flush=True)
+    gefs_ready(i);e=edges(i);st=list(range(e[0][1]+6,e[-1][2]+1,6));L=np.array(st)
+    z=gefs_get(i,[('APCP','surface'),('CSNOW','surface')]+([('TMAX','2 m above ground'),('TMIN','2 m above ground')] if TEMPS else []),st)
+    pr=agg(L,i,z['APCP'],'sum');sn=agg(L,i,z['APCP']*np.clip(z['CSNOW'],0,1),'sum')
+    return [agg(L,i,z['TMAX']-273.15,'max'),agg(L,i,z['TMIN']-273.15,'min'),pr,sn] if TEMPS else [none(pr),none(pr),pr,sn]
+def gefs():return newest(gefs_run,cycles(0,6,12,18))
+def gfs():return newest(lambda i:noaa('dynamical-noaa-gfs','noaa-gfs-forecast/v0.2.7.icechunk/',i),cycles(0,6,12,18))
 def msc(kind):
     last=342 if kind=='geps' else 240
     def url(i,v,s):
@@ -169,19 +254,18 @@ def msc(kind):
         if kind=='geps':return d+f'ensemble/geps/grib2/raw/{i:%H}/{s:03d}/CMC_geps-raw_{v}_latlon0p5x0p5_{i:%Y%m%d%H}_P{s:03d}_allmbrs.grib2'
         return d+f'model_gdps/15km/{i:%H}/{s:03d}/{i:%Y%m%dT%H}Z_MSC_GDPS_{v}_LatLon0.15_PT{s:03d}H.grib2'
     V=dict(geps=('TMAX_TGL_2m','TMIN_TGL_2m','APCP_SFC_0','ASNOW_SFC_0'),gdps=('AirTemp-Max_AGL-2m','AirTemp-Min_AGL-2m','Precip-Accum_Sfc','Snow-Accum_Sfc'))[kind]
-    for back in(0,1):
-        i=dt.datetime(now.year,now.month,now.day,tzinfo=UTC)-dt.timedelta(days=back)
-        try:raw(url(i,V[3],last),tries=2);break
-        except Exception:
-            if back:raise
-    b=[x for x in bounds(i) if 0<x<=last];top=b[-1];st=list(range(b[0]+6,top+1,6))
+    return newest(lambda i:msc_run(i,url,V,last),cycles(0,12))
+def msc_run(i,url,V,last):
+    for v in V:raw(url(i,v,last),(0,9),tries=2)
+    b=[x for x in bounds(i) if 0<x<=last];st=list(range(edges(i)[0][1]+6,b[-1]+1,6)) if TEMPS else []
     def get(a):
         v,s=a;g=sorted(pts_grid(raw(url(i,v,s))),key=lambda x:x[0])
         if v in V[:2] and g[0][1]!=f'{s-6}-{s}':raise RuntimeError(f'{v} window {g[0][1]}')
         return a,np.stack([x[2] for x in g])
     with ThreadPoolExecutor(8) as p:G=dict(p.map(get,[(v,s) for v in V[:2] for s in st]+[(v,s) for v in V[2:] for s in b]))
     T=lambda v,how:agg(np.array(st),i,np.stack([G[v,s] for s in st],1)-273.15,how)
-    return i,pack(T(V[0],'max'),T(V[1],'min'),diff({s:G[V[2],s] for s in b},i),diff({s:G[V[3],s] for s in b},i))
+    pr=diff({s:G[V[2],s] for s in b},i);sn=diff({s:G[V[3],s] for s in b},i)
+    return [T(V[0],'max'),T(V[1],'min'),pr,sn] if TEMPS else [none(pr),none(pr),pr,sn]
 def nbm():
     out=[];run=None
     for c in CITIES:
@@ -238,22 +322,43 @@ def nws():
         out.append(e)
     return up,out
 # ---------- wind gusts: Euro and GFS ensembles, mph, biggest in each 6-hour block from 1 AM EST on day one ----------
-def gusts(b,p,v):
-    ds=store(b,p);i=latest00(ds);L,z=zpts(ds,i,[v]);a=z[v]
-    if np.isnan(a[:,(L>6)&(L<=240)]).any(): # still filling: use the day before
-        i-=dt.timedelta(days=1);L,z=zpts(ds,i,[v]);a=z[v]
-    off=int((T0-i)/H);R=np.full((a.shape[0],NDAY*4,a.shape[2]),np.nan)
-    for k in range(NDAY*4):
-        s,e=off+6*k,off+6*(k+1)
-        if e in L:R[:,k]=a[:,(L>s)&(L<=e)].max(1)*2.236936
+def gust_run(key,i):
+    """hours, gusts in m/s [member, hour, town] inside WIN"""
+    b,v,ready=dict(EURO=(EURO,'wind_gust_10m',euro_ready),GFS=(GEFS,'wind_gust_surface',gefs_ready))[key]
+    if i.hour==0:
+        try:
+            L,z=zpts(store(*b),i,[v]);a=z[v]
+            if np.isnan(a[:,(L>6)&(L<=240)]).any():raise RuntimeError('still loading')
+            return L,a
+        except Exception as x:print('  dynamical gusts',key,repr(x)[:120],flush=True)
+    ready(i)
+    if key=='EURO':return series(ec_get(i,'ifs','10fg',[s for s in ec_steps(i) if s],['fc','ef']))
+    e=edges(i);st=list(range(e[0][1]+3,min(240,e[-1][2])+1,3));return np.array(st),gefs_get(i,[('GUST','surface')],st)['GUST']
+def gusts(key):
+    def fill(R,i,k0,k1):
+        L,a=gust_run(key,i);off=int((T0-i)/H)
+        if R is None:R=np.full((a.shape[0],NDAY*4,a.shape[2]),np.nan)
+        for k in range(k0,k1):
+            s,e=off+6*k,off+6*(k+1)
+            if e in L:R[:,k]=a[:,(L>s)&(L<=e)].max(1)*2.236936
+        return R
+    runs=cycles(*((0,12) if key=='EURO' else (0,6,12,18)))
+    for i in runs:
+        try:
+            k=max(0,int((i-T0)/(6*H)));WIN[:]=[max(T0,i),END];R=fill(None,i,k,NDAY*4)
+            if k:WIN[:]=[T0,i];R=fill(R,next(b for b in runs if b<=T0),0,k)
+            if np.isnan(R[:,:32]).any():raise RuntimeError('run not complete')
+            break
+        except Exception as x:print('  skipped gusts',key,i.strftime('%HZ %b %-d'),repr(x)[:160],flush=True)
+        finally:WIN[:]=[T0,END]
+    else:raise RuntimeError('no finished run')
     if not 1<np.nanmax(R)<200:raise RuntimeError('gust units changed')
     return i,[[[None if np.isnan(x) else round(float(x)) for x in m] for m in R[:,:,c]] for c in range(len(CITIES))]
-GUST=dict(EURO=('dynamical-ecmwf-ifs-ens','ecmwf-ifs-ens-forecast-15-day-0-25-degree/v0.1.0.icechunk/','wind_gust_10m'),GFS=('dynamical-noaa-gefs','noaa-gefs-forecast-35-day/v0.2.0.icechunk/','wind_gust_surface'))
 def add_wind(out,cs):
     out['wind']={}
-    for k,a in GUST.items():
+    for k in('EURO','GFS'):
         try:
-            i,r=gusts(*a);out['wind'][k]=i.strftime('%HZ %b %-d')
+            i,r=gusts(k);out['wind'][k]=i.strftime('%HZ %b %-d')
             for c,e in zip(cs,r):c.setdefault('w',{})[k]=e
             print('wind',k,out['wind'][k])
         except Exception as x:print('FAILED wind',k,repr(x)[:300]);out['missing'].append(k+' wind')

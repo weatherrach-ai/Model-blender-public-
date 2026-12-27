@@ -3,6 +3,7 @@ Same ensembles, runs, days and land weighting as data.json, at every 0.25 degree
 import sys
 src=open('collect.py').read().split('# ---------- run ----------')[0];exec(src)
 import base64,zlib
+TEMPS=False # the map needs only precip and snow
 LON0,LAT0,DG,NX,NY=-74.75,40.75,.25,17,9
 CITIES=[(f'p{j}_{i}',LAT0+j*DG,LON0+i*DG,None,None,None,None) for j in range(NY) for i in range(NX)]
 def wts(c,la0,la1,lo0,lo1,_old=wts):
