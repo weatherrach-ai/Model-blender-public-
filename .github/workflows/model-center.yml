@@ -1,8 +1,12 @@
 name: Refresh Model Center
 
-# Runs only when someone presses Run workflow. Rebuilds model-center/data.json and ctmap.json from
+# Runs at 7:07 AM, 2:07 PM, 5:07 PM and 8:07 PM Eastern (GitHub often starts late), or when someone presses
+# Run workflow. Each model uses its newest finished run at that moment. Rebuilds model-center/data.json and ctmap.json from
 # NOAA, ECMWF and Environment Canada data. If too few ensembles load, the old data stays up.
 on:
+  schedule:
+    - cron: "7 7,14,17,20 * * *"
+      timezone: "America/New_York"
   workflow_dispatch:
 
 permissions:

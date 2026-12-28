@@ -43,7 +43,7 @@ It shares no data with the snow card and makes no Open-Meteo requests.
 
 `model-center/` is the public version of Rachel's Model Center. It has no Google WeatherNext data, because Google's terms limit that to internal use. Do not add it here. It makes no Open-Meteo requests.
 
-- Refresh: Actions → Refresh Model Center → Run workflow. It takes about 10 minutes and never runs on a schedule. The page itself links to that button
+- Refresh: automatic at 7:07 AM, 2:07 PM, 5:07 PM and 8:07 PM Eastern (GitHub often starts scheduled jobs late). To refresh at any other time: Actions → Refresh Model Center → Run workflow. It takes 5 to 10 minutes. The page itself links to that button
 - `.github/workflows/model-center.yml` runs `tools/model-center/collect.py` (town data) and `ctmap.py` (CT map grid), then saves `data.json` and `ctmap.json`
 - Rachel always wants the newest of everything. Each model uses its newest finished run: 00Z or 12Z for the Euro and Canadian (the Euro's 06Z and 18Z stop at 6 days), and any of the four daily runs for the GFS and Euro AI. A run that is still loading is skipped for the one before it, so models can be on different runs, and the page says which
 - When a run starts partway through today, today's earlier hours come from that model's last run before 1 AM EST, so every day is still a full day
