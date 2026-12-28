@@ -247,10 +247,24 @@ def gefs_run(i):
     return [agg(L,i,z['TMAX']-273.15,'max'),agg(L,i,z['TMIN']-273.15,'min'),pr,sn] if TEMPS else [none(pr),none(pr),pr,sn]
 def gefs():return newest(gefs_run,cycles(0,6,12,18))
 def gfs():return newest(lambda i:noaa('dynamical-noaa-gfs','noaa-gfs-forecast/v0.2.7.icechunk/',i),cycles(0,6,12,18))
+_H=None
+def msc_host():
+    """Environment Canada's main server, or its backup copy when the main one can't be reached. Gives up fast when both are down."""
+    global _H
+    if _H is None:
+        _H=''
+        for h in('dd.weather.gc.ca','hpfx.collab.science.gc.ca')*2:
+            try:
+                d=now.astimezone(UTC)-6*H
+                urllib.request.urlopen(urllib.request.Request(f'https://{h}/{d:%Y%m%d}/WXO-DD/',headers=UA),timeout=20).read(100);_H=h;break
+            except Exception as e:print('  no answer from',h,repr(e)[:100],flush=True)
+    if not _H:raise RuntimeError('Environment Canada servers not reachable')
+    return _H
 def msc(kind):
+    host=msc_host()
     last=342 if kind=='geps' else 240
     def url(i,v,s):
-        d='https://dd.weather.gc.ca/'+f'{i:%Y%m%d}/WXO-DD/'
+        d=f'https://{host}/{i:%Y%m%d}/WXO-DD/'
         if kind=='geps':return d+f'ensemble/geps/grib2/raw/{i:%H}/{s:03d}/CMC_geps-raw_{v}_latlon0p5x0p5_{i:%Y%m%d%H}_P{s:03d}_allmbrs.grib2'
         return d+f'model_gdps/15km/{i:%H}/{s:03d}/{i:%Y%m%dT%H}Z_MSC_GDPS_{v}_LatLon0.15_PT{s:03d}H.grib2'
     V=dict(geps=('TMAX_TGL_2m','TMIN_TGL_2m','APCP_SFC_0','ASNOW_SFC_0'),gdps=('AirTemp-Max_AGL-2m','AirTemp-Min_AGL-2m','Precip-Accum_Sfc','Snow-Accum_Sfc'))[kind]

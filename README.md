@@ -47,5 +47,5 @@ It shares no data with the snow card and makes no Open-Meteo requests.
 - `.github/workflows/model-center.yml` runs `tools/model-center/collect.py` (town data) and `ctmap.py` (CT map grid), then saves `data.json` and `ctmap.json`
 - Rachel always wants the newest of everything. Each model uses its newest finished run: 00Z or 12Z for the Euro and Canadian (the Euro's 06Z and 18Z stop at 6 days), and any of the four daily runs for the GFS and Euro AI. A run that is still loading is skipped for the one before it, so models can be on different runs, and the page says which
 - When a run starts partway through today, today's earlier hours come from that model's last run before 1 AM EST, so every day is still a full day
-- NWS and NBM are as of the time it runs. If fewer than 3 ensembles load, the old data stays up
+- NWS and NBM are as of the time it runs. If fewer than 3 ensembles load, the old data stays up. Each refresh gets 15 minutes, then one more try. The Canadian models come from Environment Canada's backup server when the main one can't be reached, and are left out if both are down
 - Font: Proxima Nova when the computer has it installed, otherwise Figtree (free, see `figtree-LICENSE.txt`). Never add the Proxima Nova files, this repo is public
