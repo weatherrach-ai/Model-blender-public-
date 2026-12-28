@@ -19,7 +19,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,14 +28,14 @@ jobs:
       - run: pip install -q icechunk "zarr>=3" xarray numpy eccodes
       - name: Model, NWS and climate data
         working-directory: tools/model-center
-        # a download can hang for good: stop after 15 minutes and try once more
+        # a download can hang for good: stop after 25 minutes and try once more
         run: |
-          timeout -k 30 15m python -u -W ignore collect.py && exit 0
+          timeout -k 30 25m python -u -W ignore collect.py && exit 0
           echo "::warning::First try failed or hung. Trying once more."
-          timeout -k 30 15m python -u -W ignore collect.py
+          timeout -k 30 25m python -u -W ignore collect.py
       - name: CT close-up map
         working-directory: tools/model-center
-        run: timeout -k 30 10m python -u -W ignore ctmap.py || echo "::warning::The CT map was not refreshed. The old one stays up."
+        run: timeout -k 30 15m python -u -W ignore ctmap.py || echo "::warning::The CT map was not refreshed. The old one stays up."
       - name: Publish
         run: |
           mv tools/model-center/data.json model-center/data.json
