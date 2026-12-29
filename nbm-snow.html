@@ -286,7 +286,12 @@ function nbmHeader(c,F,L,title){const {x,y,w,hh}=L;c.fillStyle=WI.white;c.fillRe
   const lw=logo?fitImg(c,logo,lx,y+(hh-L.lh)/2,w*0.32,L.lh):brandMark(c,lx,y+hh/2,L.lh*1.15,true);
   const dx=lx+lw+Math.round(hh*(tv?1.1:0.85));c.fillStyle=WI.hb;c.fillRect(dx,y+hh*0.22,5,hh*0.56);
   const tx=dx+(tv?38:32),room=x+w-28-tx;let tp=L.tp;fnt(c,800,tp);while(c.measureText(title).width>room&&tp>28){tp-=2;fnt(c,800,tp)}
-  c.fillStyle=WI.navy;c.textAlign="left";c.textBaseline="middle";c.fillText(title,tx,y+hh/2+3);
+  c.fillStyle=WI.navy;c.textAlign="left";c.textBaseline="middle";
+  /* a two-part title ("A | B") goes on two lines when one line would be too small or too wide */
+  const parts=title.split(" | ");
+  if(parts.length===2&&(tp<40||c.measureText(title).width>room)){const fit=(t,m)=>{let p=m;fnt(c,800,p);while(c.measureText(t).width>room&&p>20){p--;fnt(c,800,p)}};
+    fit(parts[0],Math.round(hh*0.38));c.fillText(parts[0],tx,y+hh*0.34);fit(parts[1],Math.round(hh*0.28));c.fillText(parts[1],tx,y+hh*0.71)}
+  else c.fillText(title,tx,y+hh/2+3);
   if(SG.alert&&!BRANDKIT.alertLogo){c.fillStyle=WI.red;c.fillRect(x,y+hh-10,w,10)}
   return y+hh}
 function nbmStrip(c,x,y,w,h,text){c.fillStyle=WI.navy;c.fillRect(x,y,w,h);let px=Math.round(h*0.5);fnt(c,800,px);while(trackedW(c,text,px,0.14)>w-40&&px>14){px--;fnt(c,800,px)}const tw=trackedW(c,text,px,0.14);
@@ -377,7 +382,7 @@ function content(){
   const q=SG.v+'"',win=`${stamp(a)} – ${stamp(b)}`.toUpperCase();
   const say=(x,pl)=>isProb?(x<dry?"Very unlikely":x<30?"Low chance":x<60?"Possible":"Likely"):x<dry?"Little or none":x<0.05?"A few flakes":x<1?"A coating":pl;
   return {G,field,at,fmt,dry,isProb,max:mx,win,near,short,scale:isProb?PROB:mx<4?AMT:AMT_BIG,
-    head:isProb?`CHANCE OF ${q} SNOW`:"SNOWFALL FORECAST",
+    head:isProb?`CHANCE OF ${q} SNOW`:"SNOW FORECAST | NATIONAL MODEL BLEND",
     strip:(roll&&!short?`NEXT ${roll} HRS · `:"")+win+(isProb?` · ${q} OR MORE`:" · INCHES"),
     src:`NOAA National Blend of Models · ${runName(D.t0)} run`+(isProb?" · odds from NBM percentiles":""),
     legendKey:isProb?["CHANCE",`${q}+`]:["SNOW","INCHES"],
