@@ -4,17 +4,18 @@ Single-page forecasting tools for Hartford and Connecticut, served with GitHub P
 
 - `index.html`: home page linking the tools
 - `snowfall-forecast.html`: snow odds, sticking, timing, and 16:9 / 4:5 / 9:16 graphics (Connecticut map, blend map, boom or bust, CT close-up)
+- `nbm-snow.html`: NBM snow card: NOAA snowfall totals and the odds of 0.1", 1", 2", 3", 4" and 6"; reads only `nbm/ct.json`, no Open-Meteo
 - `precip-forecast.html`: NBM rain card: NOAA total precipitation and the odds of 1/2", 1", 2" and 3", in the same graphics sizes; separate from the snow page
 - `model-blender.html`: weighted blend of deterministic models
 - `ensemble-blender.html`: ensemble odds and spreads
 - `model-verification.html`: recent model scores at 11 Connecticut-area airports (scores built in; "Update scores" refreshes them)
 
-The pages (except `precip-forecast.html`) fetch live data from Open-Meteo's free API (no key needed, non-commercial use) and api.weather.gov.
+The pages (except `nbm-snow.html` and `precip-forecast.html`) fetch live data from Open-Meteo's free API (no key needed, non-commercial use) and api.weather.gov.
 They must be opened from a web address (GitHub Pages) or a desktop browser; in-app file previews block outside connections.
 
 ## NBM snow data
 
-The Snowfall Forecast's **NBM card** plots NOAA's National Blend of Models from `nbm/ct.json`.
+`nbm-snow.html` and the Snowfall Forecast's **NBM card** plot NOAA's National Blend of Models from `nbm/ct.json`.
 A scheduled GitHub Action (`.github/workflows/nbm.yml`) checks hourly for a new 00/06/12/18Z run,
 downloads only the snowfall records from NOAA's NBM files on AWS Open Data, and saves them for a box around Connecticut:
 
