@@ -111,6 +111,7 @@ a{color:var(--accent)}
         <label class="f" for="pTo">Through <select id="pTo"></select></label>
       </span>
       <label class="chk" for="sgAlert"><input type="checkbox" id="sgAlert">Weather Alert header</label>
+      <label class="chk" for="sgPlain"><input type="checkbox" id="sgPlain">Map only, no highlight boxes</label>
       <span class="sg-group"><button class="ghost" type="button" id="sgBrandBtn" title="Pick your logo, background and Proxima Nova font files. They stay in this browser and are never uploaded.">Load brand kit</button><input type="file" id="sgBrandFile" multiple accept=".png,.jpg,.jpeg,.webp,.ttf,.otf,.woff,.woff2" hidden><button class="ghost" type="button" id="sgBrandClear" hidden>Remove brand kit</button><span class="pill" id="sgBrandStat">No brand kit</span></span>
     </div>
     <p class="msg" id="pInfo">Loading NOAA data…</p>
@@ -156,8 +157,8 @@ const FMT={
   feed:{W:1080,H:1350,M:64,top:64,bottom:1286,id:"sgFeed",tag:"4x5"},
   story:{W:1080,H:1920,M:64,top:250,bottom:1580,id:"sgStory",tag:"9x16"}};
 const IMG={},WIMG={};
-const SG=Object.assign({v:"amt",span:"48"},store.get("ns_settings",{}),{alert:false,from:null,to:null});
-const save=()=>store.set("ns_settings",{v:SG.v,span:SG.span});
+const SG=Object.assign({v:"amt",span:"48",plain:false},store.get("ns_settings",{}),{alert:false,from:null,to:null});
+const save=()=>store.set("ns_settings",{v:SG.v,span:SG.span,plain:SG.plain});
 const reliefReady=new Promise(r=>{const im=new Image();im.onload=()=>{WIMG.relief=im;r()};im.onerror=()=>r();im.src="img/ct-relief.webp"});
 const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([600,700,800,900].map(w=>document.fonts.load(`${w} 40px Montserrat`))).catch(()=>{}):Promise.resolve();
 const BRANDKIT={logo:null,alertLogo:null,bg:null,bgRed:null,fonts:[]};
@@ -232,7 +233,8 @@ function drawNbmMap(c,x,y,w,h,F,C){
   /* frame Connecticut with a little room around it, scaled to fill the box */
   const corners=[[-73.80,40.97],[-71.70,40.97],[-73.80,42.12],[-71.70,42.12]].map(([lo,la])=>bmPx(lo,la));
   const bx0=Math.min(...corners.map(p=>p[0])),bx1=Math.max(...corners.map(p=>p[0])),by0=Math.min(...corners.map(p=>p[1])),by1=Math.max(...corners.map(p=>p[1]));
-  const k=Math.min(w/(bx1-bx0),h/(by1-by0)),cw=w/k,ch=h/k,sx=(bx0+bx1)/2-cw/2,sy=(by0+by1)/2-ch/2;
+  const k=Math.min(w/(bx1-bx0),h/(by1-by0)),cw=w/k,ch=h/k;let sx=(bx0+bx1)/2-cw/2,sy=(by0+by1)/2-ch/2;
+  if(SG.plain&&WIMG.relief){sx=Math.max(0,Math.min(WIMG.relief.width-cw,sx));sy=Math.max(0,Math.min(WIMG.relief.height-ch,sy))}/* keep the bigger map on the terrain image */
   const T=(px,py)=>[x+(px-sx)*k,y+(py-sy)*k],P=(lon,lat)=>{const q=bmPx(lon,lat);return T(q[0],q[1])};
   c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
   c.fillStyle="#7d8794";c.fillRect(x,y,w,h);
@@ -267,7 +269,7 @@ function drawNbmMap(c,x,y,w,h,F,C){
       placed.push(r,{x:px-10,y:py-10,w:20,h:20});n++;
       c.beginPath();c.arc(px,py,8,0,Math.PI*2);c.fillStyle="#ffffff";c.fill();c.lineWidth=3.5;c.strokeStyle=WI.navy;c.stroke();
       c.fillStyle=WI.navy;c.fillRect(tx,by,tw,th);fnt(c,800,nameP);c.fillStyle="#ffffff";c.textAlign="left";c.textBaseline="middle";tracked(c,nm,tx+8,by+th/2+1,nameP,0.03);
-      const vy=by+th+4,hi=vals[ti]>C.dry&&vals[ti]===top&&!same;
+      const vy=by+th+4,hi=!SG.plain&&vals[ti]>C.dry&&vals[ti]===top&&!same;
       c.fillStyle=hi?WI.navy:"#ffffff";c.fillRect(vx,vy,vw,vh);c.lineWidth=3;c.strokeStyle=hi?WI.hb:WI.navy;c.strokeRect(vx+1.5,vy+1.5,vw-3,vh-3);
       c.fillStyle=hi?"#ffffff":WI.navy;fnt(c,900,valP);c.textAlign="center";c.textBaseline="middle";c.fillText(val,vx+vw/2,vy+vh/2+2);c.textAlign="left";
       break}});
@@ -388,9 +390,25 @@ function content(){
     legendKey:isProb?["CHANCE",`${q}+`]:["SNOW","INCHES"],
     cards:[{k:isProb?"HIGHEST":"MOST",v:fmt(Math.max(0,mx)),s:mx<dry?"Nowhere in CT":TOWNS.filter(t=>t[0]!=="Springfield").every(([n,la,lo])=>fmt(at(lo,la))===fmt(mx))?"Statewide":`Near ${near}`,hi:true},{k:"HARTFORD",v:fmt(hf),s:say(hf,"Capital region")},{k:"NEW HAVEN",v:fmt(nh),s:say(nh,"Shoreline")}]};
 }
+/* map only: no stat cards and no highlighted top town */
+function drawPlain(c,F,C){const L=nbmLayout(F),g=L.g;
+  if(F.tag==="16x9"){const y0=nbmHeader(c,F,L,C.head)+28,kw=150;nbmPanel(c,L.x,y0,L.w-kw-16,L.bottom-y0,F,C,false);sideLegend(c,L.x+L.w-kw,y0,kw,L.bottom-y0,C);return}
+  /* social: the map is only as tall as the terrain image allows, and the whole layout is centered in the space */
+  const legH=91,room=L.bottom-legH-g-(L.y+L.hh+20),xs=[[-73.80,40.97],[-71.70,40.97],[-73.80,42.12],[-71.70,42.12]].map(([lo,la])=>bmPx(lo,la)[0]),im=WIMG.relief,
+    mapH=im?Math.floor(im.height*(L.w-8)/(Math.max(...xs)-Math.min(...xs)))-2:1e9,ph=Math.min(room,mapH+52+38+8);
+  L.y+=Math.round((room-ph)/2);const y0=nbmHeader(c,F,L,C.head)+20;
+  nbmPanel(c,L.x,y0,L.w,ph,F,C,true);nbmLegend(c,L.x,y0+ph+g,L.w,legH,C,false)}
+/* TV legend standing up beside the map, biggest amounts on top, each number at the bottom of its color */
+function sideLegend(c,x,y,w,h,C){c.fillStyle="#ffffff";c.fillRect(x,y,w,h);const sc=C.scale,n=sc.colors.length;
+  c.fillStyle=WI.navy;c.textAlign="center";c.textBaseline="middle";C.legendKey.forEach((t,i)=>{let p=24;fnt(c,800,p);while(c.measureText(t).width>w-20){p--;fnt(c,800,p)}c.fillText(t,x+w/2,y+32+i*32)});
+  const by=y+96,bh=h-96-34,sh=bh/n,bx=x+20,bw=46;
+  sc.colors.forEach((col,i)=>{c.fillStyle=col;c.fillRect(bx,by+bh-(i+1)*sh,bw,sh+(i?1:0))});
+  c.strokeStyle="rgba(11,31,58,0.45)";c.lineWidth=1.5;c.strokeRect(bx,by,bw,bh);
+  sc.levels.forEach((v,i)=>{const t=sc.ticks[v];if(!t)return;const ty=by+bh-i*sh;c.fillStyle=WI.navy;c.fillRect(bx+bw,ty-1,7,2);fnt(c,800,26);c.textAlign="left";c.fillText(t,bx+bw+12,ty+1)});c.textAlign="left"}
 function draw(c,F,C){
   background(c,F);const L=nbmLayout(F);
   if(C.err){nbmHeader(c,F,L,"SNOWFALL");noData(c,F,C.err);return}
+  if(SG.plain){drawPlain(c,F,C);return}
   const tv=F.tag==="16x9",g=L.g,y0=nbmHeader(c,F,L,C.head)+(tv?28:20);
   if(tv){const mw=1158,rx=L.x+mw+16,rw=L.x+L.w-rx;
     nbmPanel(c,L.x,y0,mw,L.bottom-y0,F,C,false);nbmLegend(c,rx,y0,rw,132,C,true);
@@ -411,7 +429,7 @@ function render(){
   const t=++tok;Promise.all([reliefReady,fontsReady,brandReady]).then(()=>{if(t!==tok)return;
     Object.values(FMT).forEach(F=>{const c=$(F.id).getContext("2d");c.clearRect(0,0,F.W,F.H);draw(c,F,C)});document.body.dataset.drawn=t})}
 async function savePng(F){
-  const msg=$("sgMsg");msg.className="msg";const cv=$(F.id),name=`nbm-snow-${SG.v==="amt"?"amount":"chance-"+SG.v+"in"}-${SG.span==="days"?SG.from+(SG.to!==SG.from?"_"+SG.to:""):SG.span+"h"}-${F.tag}.png`;
+  const msg=$("sgMsg");msg.className="msg";const cv=$(F.id),name=`nbm-snow-${SG.v==="amt"?"amount":"chance-"+SG.v+"in"}-${SG.span==="days"?SG.from+(SG.to!==SG.from?"_"+SG.to:""):SG.span+"h"}${SG.plain?"-maponly":""}-${F.tag}.png`;
   /* phones: open the share sheet (Save Image puts it in Photos). Built synchronously so the tap still counts. */
   if(matchMedia("(pointer: coarse)").matches&&navigator.canShare){
     const bin=atob(cv.toDataURL("image/png").split(",")[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
@@ -423,6 +441,7 @@ async function savePng(F){
 [["pVar","v"],["pSpan","span"]].forEach(([id,k])=>document.querySelectorAll(`#${id} button`).forEach(b=>b.addEventListener("click",()=>{SG[k]=b.dataset.v;save();render()})));
 $("pFrom").addEventListener("change",()=>{SG.from=$("pFrom").value;if(SG.to<SG.from)$("pTo").value=SG.to=SG.from;render()});
 $("pTo").addEventListener("change",()=>{SG.to=$("pTo").value;if(SG.to<SG.from)$("pFrom").value=SG.from=SG.to;render()});
+$("sgPlain").checked=!!SG.plain;$("sgPlain").addEventListener("change",()=>{SG.plain=$("sgPlain").checked;save();render()});
 $("sgAlert").addEventListener("change",()=>{SG.alert=$("sgAlert").checked;render()});
 [["sgSaveTV","tv"],["sgSaveFeed","feed"],["sgSaveStory","story"]].forEach(([id,f])=>$(id).addEventListener("click",()=>savePng(FMT[f])));
 render();loadData();
