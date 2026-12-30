@@ -110,6 +110,7 @@ a{color:var(--accent)}
         <label class="f" for="pFrom">From <select id="pFrom"></select></label>
         <label class="f" for="pTo">Through <select id="pTo"></select></label>
       </span>
+      <label class="f" for="sgBanner" style="flex:1 1 280px;max-width:460px">Timing banner <input type="text" id="sgBanner" maxlength="60" autocomplete="off" style="width:100%"></label>
       <label class="chk" for="sgAlert"><input type="checkbox" id="sgAlert">Weather Alert header</label>
       <label class="chk" for="sgPlain"><input type="checkbox" id="sgPlain">Map only, no highlight boxes</label>
       <span class="sg-group"><button class="ghost" type="button" id="sgBrandBtn" title="Pick your logo, background and Proxima Nova font files. They stay in this browser and are never uploaded.">Load brand kit</button><input type="file" id="sgBrandFile" multiple accept=".png,.jpg,.jpeg,.webp,.ttf,.otf,.woff,.woff2" hidden><button class="ghost" type="button" id="sgBrandClear" hidden>Remove brand kit</button><span class="pill" id="sgBrandStat">No brand kit</span></span>
@@ -157,7 +158,7 @@ const FMT={
   feed:{W:1080,H:1350,M:64,top:64,bottom:1286,id:"sgFeed",tag:"4x5"},
   story:{W:1080,H:1920,M:64,top:250,bottom:1580,id:"sgStory",tag:"9x16"}};
 const IMG={},WIMG={};
-const SG=Object.assign({v:"amt",span:"48",plain:false},store.get("ns_settings",{}),{alert:false,from:null,to:null});
+const SG=Object.assign({v:"amt",span:"48",plain:false},store.get("ns_settings",{}),{alert:false,from:null,to:null,banner:""});
 const save=()=>store.set("ns_settings",{v:SG.v,span:SG.span,plain:SG.plain});
 const reliefReady=new Promise(r=>{const im=new Image();im.onload=()=>{WIMG.relief=im;r()};im.onerror=()=>r();im.src="img/ct-relief.webp"});
 const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([600,700,800,900].map(w=>document.fonts.load(`${w} 40px Montserrat`))).catch(()=>{}):Promise.resolve();
@@ -306,7 +307,7 @@ function nbmSource(c,x,y,w,h,text){c.fillStyle=WI.navy;c.fillRect(x,y,w,h);let p
 /* map panel: light-blue frame around the title strip, the map and (social sizes only) the source line */
 function nbmPanel(c,x,y,w,h,F,C,withSrc){const b=4;c.fillStyle=WI.hb;c.fillRect(x,y,w,h);
   const ix=x+b,iy=y+b,iw=w-2*b,ih=h-2*b,sh=52,srcH=withSrc?38:0;
-  nbmStrip(c,ix,iy,iw,sh,C.strip);drawNbmMap(c,ix,iy+sh,iw,ih-sh-srcH,F,C);if(withSrc)nbmSource(c,ix,iy+ih-srcH,iw,srcH,C.src)}
+  nbmStrip(c,ix,iy,iw,sh,SG.banner.trim().toUpperCase()||C.strip);drawNbmMap(c,ix,iy+sh,iw,ih-sh-srcH,F,C);if(withSrc)nbmSource(c,ix,iy+ih-srcH,iw,srcH,C.src)}
 function nbmLegend(c,x,y,w,h,C,stacked){c.fillStyle="#ffffff";c.fillRect(x,y,w,h);const sc=C.scale,n=sc.colors.length,pad=24;
   fnt(c,800,24);c.fillStyle=WI.navy;c.textBaseline="top";c.textAlign="left";
   let sx0,sy,sw;
@@ -429,6 +430,7 @@ function render(){
   const old=D&&Date.now()-D.t0>24*H;
   $("pInfo").className=old||FAILED?"msg err":"msg";
   $("pInfo").textContent=D?`NBM ${runName(D.t0)} run.${C.short?` NOAA's snow odds only go about 2 days out, so this covers ${C.win}.`:""}${old?" This data is more than a day old.":""}`:C.err;
+  $("sgBanner").placeholder=C.strip||"";
   const t=++tok;Promise.all([reliefReady,fontsReady,brandReady]).then(()=>{if(t!==tok)return;
     Object.values(FMT).forEach(F=>{const c=$(F.id).getContext("2d");c.clearRect(0,0,F.W,F.H);draw(c,F,C)});document.body.dataset.drawn=t})}
 async function savePng(F){
@@ -441,10 +443,13 @@ async function savePng(F){
       catch(e){if(e&&e.name==="AbortError"){msg.textContent="Save cancelled.";return}}}}
   const blob=await new Promise(r=>cv.toBlob(r,"image/png"));if(!blob){msg.className="msg err";msg.textContent="Couldn't render the image.";return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg.textContent=`Saved ${name}`}
-[["pVar","v"],["pSpan","span"]].forEach(([id,k])=>document.querySelectorAll(`#${id} button`).forEach(b=>b.addEventListener("click",()=>{SG[k]=b.dataset.v;save();render()})));
-$("pFrom").addEventListener("change",()=>{SG.from=$("pFrom").value;if(SG.to<SG.from)$("pTo").value=SG.to=SG.from;render()});
-$("pTo").addEventListener("change",()=>{SG.to=$("pTo").value;if(SG.to<SG.from)$("pFrom").value=SG.from=SG.to;render()});
+[["pVar","v"],["pSpan","span"]].forEach(([id,k])=>document.querySelectorAll(`#${id} button`).forEach(b=>b.addEventListener("click",()=>{if(k==="span"&&SG[k]!==b.dataset.v)clearBanner();SG[k]=b.dataset.v;save();render()})));
+$("pFrom").addEventListener("change",()=>{clearBanner();SG.from=$("pFrom").value;if(SG.to<SG.from)$("pTo").value=SG.to=SG.from;render()});
+$("pTo").addEventListener("change",()=>{clearBanner();SG.to=$("pTo").value;if(SG.to<SG.from)$("pFrom").value=SG.from=SG.to;render()});
 $("sgPlain").checked=!!SG.plain;$("sgPlain").addEventListener("change",()=>{SG.plain=$("sgPlain").checked;save();render()});
+/* timing banner: her own words in place of the automatic line. Blank = automatic. Never saved, and cleared when the hours or days change, so old wording can't sit on a new forecast. */
+const clearBanner=()=>{SG.banner="";$("sgBanner").value=""};
+$("sgBanner").value="";$("sgBanner").addEventListener("input",()=>{SG.banner=$("sgBanner").value;render()});
 $("sgAlert").addEventListener("change",()=>{SG.alert=$("sgAlert").checked;render()});
 [["sgSaveTV","tv"],["sgSaveFeed","feed"],["sgSaveStory","story"]].forEach(([id,f])=>$(id).addEventListener("click",()=>savePng(FMT[f])));
 render();loadData();

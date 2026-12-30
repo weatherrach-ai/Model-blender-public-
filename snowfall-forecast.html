@@ -254,8 +254,8 @@ a{color:var(--accent)}
       <span id="sgOddsCtl" class="sg-group">
         <label class="f" for="sgEye">Kicker <input type="text" id="sgEye" maxlength="40"></label>
         <label class="f" for="sgHead">Headline <input type="text" id="sgHead" maxlength="40"></label>
-        <label class="f" for="sgTime">Timing bar <input type="text" id="sgTime" maxlength="40"></label>
       </span>
+      <label class="f" for="sgTime">Timing banner <input type="text" id="sgTime" maxlength="60" autocomplete="off"></label>
       <label class="chk" for="sgAlert" id="sgAlertLbl"><input type="checkbox" id="sgAlert">Weather Alert header</label>
       <span class="sg-group" id="sgBrandGrp"><button class="ghost" type="button" id="sgBrandBtn" title="Pick logo.png, bg_blue.png and the Proxima Nova font files from your Style-guide folder. They stay in this browser and are never uploaded.">Load brand kit</button><input type="file" id="sgBrandFile" multiple accept=".png,.jpg,.jpeg,.webp,.ttf,.otf,.woff,.woff2" hidden><button class="ghost" type="button" id="sgBrandClear" hidden>Remove brand kit</button><span class="pill" id="sgBrandStat">No brand kit</span></span>
     </div>
@@ -1029,6 +1029,8 @@ $("sgBrandFile").addEventListener("change",async e=>{const files=[...e.target.fi
 $("sgBrandClear").addEventListener("click",async()=>{try{await bkPut(null)}catch(e){}await bkApply(null);$("sgMsg").className="msg";$("sgMsg").textContent="Brand kit removed from this browser.";renderSocial()});
 let SG=Object.assign({basis:"ground",type:"odds",mapVar:"amount",blendFill:"blend",blendLevel:"50",westVar:"mean",nbmVar:"nbm",nbmSpan:"days"},store.get("sf_social",{}));
 Object.assign(SG,{alert:false,headline:"",eyebrow:"",timing:""}); /* text overrides and alerts are per run, never carried over */
+/* her own timing words, or the automatic dates when the box is blank */
+const timingWords=()=>SG.timing.trim().toUpperCase()||windowSpan();
 const saveSG=()=>store.set("sf_social",{basis:SG.basis,type:SG.type,mapVar:SG.mapVar,blendFill:SG.blendFill,blendLevel:SG.blendLevel,westVar:SG.westVar,nbmVar:SG.nbmVar,nbmSpan:SG.nbmSpan});
 
 /* ---- content ---- */
@@ -1079,7 +1081,7 @@ function mapContent(){
   if(!REG.gridR||!REG.gridR.length)return null;
   const isAmt=SG.mapVar==="amount",k=isAmt?0:+SG.mapVar.slice(1);
   const head=isAmt?(ground()?"EXPECTED SNOW":"EXPECTED SNOWFALL"):`CHANCE OF ${TH[k]}" OR MORE`;
-  const eye=`CONNECTICUT · ${windowSpan()}`;
+  const eye=`CONNECTICUT · ${timingWords()}`;
   const cityVal={};(REG.cityR||[]).forEach(cr=>cityVal[cr.c.short]=regionValue(cr.A));
   const nM=Math.max(...REG.gridR.map(g=>g.n),0);
   return {scale:isAmt?MAP_AMT:MAP_PROB,head,eyebrow:eye,cityVal,sample:REG.source!=="live",
@@ -1090,7 +1092,7 @@ function blendContent(){
   const nbm=SG.blendFill==="nbm"&&B.hasNbm,lvl=+SG.blendLevel;
   return {scale:MAP_AMT,field:nbm?B.nbm:B.mean,cityVal:nbm?B.cityNbm:B.cityBlend,valFmt:fmtAmt,level:lvl,
     lines:[1,2,3].map((t,q)=>({field:B.P[q],level:lvl/100,t})),
-    head:nbm?"NBM SNOWFALL":"BLENDED SNOWFALL",eyebrow:`CONNECTICUT · ${windowSpan()}`,sample:REG.source!=="live",
+    head:nbm?"NBM SNOWFALL":"BLENDED SNOWFALL",eyebrow:`CONNECTICUT · ${timingWords()}`,sample:REG.source!=="live",
     footer:(()=>{const src=`${B.nDet} models${B.nEns?` + ${B.nEns} ensemble members`:""}`;
       return nbm?`NBM snowfall · ${lvl}% chance lines from ${src} · All snow that falls`:`Mean of ${src} · ${lvl}% chance lines · All snow that falls`})()};
 }
@@ -1099,7 +1101,7 @@ function bbContent(){
   const g=ground(),byName={};REG.cityR.forEach(cr=>byName[cr.c.short]=cr);
   const rows=BB_ORDER.map(n=>byName[n]).filter(Boolean).map(cr=>{const q=cr.A?(g?cr.A.qg:cr.A.qf):[0,0,0,0,0];return {name:cr.c.short.toUpperCase(),bust:q[0],lo:q[1],hi:q[3],boom:q[4]}});
   const nD=Math.max(...REG.cityR.map(c=>c.nDet),0),nE=Math.max(...REG.cityR.map(c=>c.nEns),0);
-  return {rows,eyebrow:`${g?"SNOW THAT STICKS":"TOTAL SNOWFALL"} · ${windowSpan()}`,sample:REG.source!=="live",
+  return {rows,eyebrow:`${g?"SNOW THAT STICKS":"TOTAL SNOWFALL"} · ${timingWords()}`,sample:REG.source!=="live",
     footer:`Bust is the low end (10th percentile), boom the high end (90th) · ${srcLine(nD,nE)}`};
 }
 function likelyText(lo,hi){const a=roundAmt(lo),b=roundAmt(hi);return a===b?halves(a)+'"':`${halves(a)}–${halves(b)}"`}
@@ -1133,7 +1135,11 @@ function header(c,F,title){
   c.fillStyle=WI.navy;c.textBaseline="middle";c.textAlign="left";const tw=c.measureText(title).width;let cx=F.W/2-tw/2;if(cx<left)cx=Math.min(left,right-tw);
   c.fillText(title,cx,y+H/2+2);return y+H;
 }
-function eyebrow(c,x,y,text){fnt(c,800,26);c.fillStyle=WI.white;c.textBaseline="top";c.textAlign="left";tracked(c,text,x,y,26,0.18);return 26}
+function eyebrow(c,x,y,text){const p=26,room=c.canvas.width-x-72;fnt(c,800,p);c.fillStyle=WI.white;c.textBaseline="top";c.textAlign="left";
+  /* long wording wraps instead of running off the graphic */
+  const lines=[];let l="";const fits=t=>trackedW(c,t,p,0.18)<=room;
+  if(fits(text))lines.push(text);else{text.split(" · ").forEach(part=>{l="";part.split(/\s+/).forEach(w=>{const t=l?l+" "+w:w;if(l&&!fits(t)){lines.push(l);l=w}else l=t});if(l)lines.push(l)})}
+  lines.forEach((t,i)=>tracked(c,t,x,y+i*34,p,0.18));return p+(lines.length-1)*34}
 function headlineText(c,x,y,w,text,maxLines){fnt(c,800,72);c.fillStyle=WI.white;c.textBaseline="alphabetic";c.textAlign="left";
   const lines=wrap(c,text,w).slice(0,maxLines||3);lines.forEach((l,i)=>c.fillText(l,x,y+76*i+60));return lines.length*76}
 function headlineBlock(c,x,y,w,C){
@@ -1152,7 +1158,7 @@ function card(c,x,y,w,h,k,C,stacked){
   if(k===C.hi){c.strokeStyle=WI.hb;c.lineWidth=6;c.strokeRect(x+3,y+3,w-6,h-6)}
 }
 function timingBar(c,x,y,w,text){
-  const h=101;c.fillStyle=WI.white;c.fillRect(x,y,w,h);fnt(c,700,48);
+  const h=101;c.fillStyle=WI.white;c.fillRect(x,y,w,h);let tp=48;fnt(c,700,tp);while(c.measureText(text).width>w-48&&tp>28){tp--;fnt(c,700,tp)}
   const lines=wrap(c,text,w-48);let t=lines[0]||"";if(lines.length>1)while(c.measureText(t+"…").width>w-48&&t.length>4)t=t.slice(0,-1);
   c.fillStyle=WI.navy;c.textAlign="left";c.textBaseline="middle";c.fillText(lines.length>1?t+"…":t,x+24,y+h/2+2);
   if(SG.alert){c.fillStyle=WI.red;c.fillRect(x,y+h-8,w,8)}return h;
@@ -1339,6 +1345,7 @@ function renderSocial(){
   let C=null;
   if(SG.type==="odds"){C=oddsContent();if(C){$("sgHead").placeholder=C.auto.headline;$("sgEye").placeholder=C.auto.eyebrow;$("sgTime").placeholder=C.auto.timing||"No timing line"}}
   else if(SG.type==="map")C=mapContent();else if(SG.type==="blend")C=blendContent();else C=bbContent();
+  if(SG.type!=="odds"){const nc=SG.type==="nbm"?nbmContent():null;$("sgTime").placeholder=SG.type==="nbm"?(nc&&nc.strip)||"":SG.type==="west"?westSpan():windowSpan()}
   const live=REG.source==="live";
   $("sgRegion").textContent=SG.type==="nbm"?(NBMG?`NOAA NBM data: ${nbmRunLabel(new Date(NBMG.t0))}. Chance maps use NBM odds for about the first 2 days.`:NBM_DONE?"Saved NBM data did not load. "+WEST.msg:"Loading NBM data…"):SG.type==="west"?WEST.msg:SG.type==="odds"?"":live?`Map and city data: live, ${REG.at.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}${REG.partial?" (some points missing)":""}.`:
     "Map and city data: sample storm. Press Fetch models to load Connecticut.";
@@ -1380,7 +1387,7 @@ async function savePng(F){
   $("sgWestVar").addEventListener("change",()=>{SG.westVar=$("sgWestVar").value;saveSG();renderSocial()});
   $("sgWestLoad").addEventListener("click",loadWest);
   document.querySelectorAll("#sgNbmVar button").forEach(b=>b.addEventListener("click",()=>{SG.nbmVar=b.dataset.v;saveSG();renderSocial()}));
-  document.querySelectorAll("#sgNbmSpan button").forEach(b=>b.addEventListener("click",()=>{SG.nbmSpan=b.dataset.v;saveSG();renderSocial()}));
+  document.querySelectorAll("#sgNbmSpan button").forEach(b=>b.addEventListener("click",()=>{if((SG.nbmSpan||"days")!==b.dataset.v){SG.timing="";$("sgTime").value=""}SG.nbmSpan=b.dataset.v;saveSG();renderSocial()}));
   $("sgNbmLoad").addEventListener("click",loadWest);
   $("sgFill").addEventListener("change",()=>{SG.blendFill=$("sgFill").value;saveSG();renderSocial()});
   $("sgLevel").addEventListener("change",()=>{SG.blendLevel=$("sgLevel").value;saveSG();renderSocial()});
@@ -1547,7 +1554,7 @@ function drawWest(c,F){
   /* social map height is set so all of Connecticut, Greenwich label included, fits across */
   const pw=tv?L.w-keyW-16:L.w,ph=tv?L.bottom-y0:2*b+sh+srcH+862,bottom=tv?L.bottom:y0+ph+L.g+keyH;
   c.fillStyle=WI.hb;c.fillRect(L.x,y0,pw,ph);
-  nbmStrip(c,L.x+b,y0+b,pw-2*b,sh,westSpan());
+  nbmStrip(c,L.x+b,y0+b,pw-2*b,sh,SG.timing.trim().toUpperCase()||westSpan());
   if(fields)drawWestMap(c,L.x+b,y0+b+sh,pw-2*b,ph-2*b-sh-srcH,F,fields,isProb,null);
   if(tv)westKey(c,L.x+pw+16,y0,keyW,ph,isProb,true);
   else{nbmSource(c,L.x+b,y0+ph-b-srcH,pw-2*b,srcH,sample?"SAMPLE DATA":`${fields?fields.nDet:0} models + ${fields?fields.nEns:0} ensemble members · Open-Meteo`);
@@ -1628,7 +1635,7 @@ function nbmContent(){
   const big=!isProb&&mx>=4,scale=isProb?NBM_PROB:big?NBM_SNOW_BIG:NBM_SNOW;
   const near=!mp?"":(()=>{let b=null,bd=1e9;NBM_NAMES.forEach(([n,la,lo])=>{const dd=Math.hypot((lo-mp.lon)*0.75,la-mp.lat);if(dd<bd){bd=dd;b=n}});return b})();
   const hv=at(-72.673,41.766),nh=at(-72.928,41.308),span=hrs?`NEXT ${hrs} HRS`:windowSpan(),dry=x=>x<0.05;
-  const head=isProb?`CHANCE OF ${q}" SNOW`:`${span} SNOWFALL`;
+  const head=isProb?`CHANCE OF ${q}" SNOW`:SG.timing.trim()?"SNOWFALL FORECAST":`${span} SNOWFALL`;
   const strip=isProb?`CONNECTICUT · ${span} · ${q}" OR MORE`:`CONNECTICUT · ${span} · INCHES`;
   let src;
   if(real)src=`NOAA National Blend of Models · NBM ${nbmRunLabel(new Date(NBMG.t0))} · `+(isProb?`odds from NBM percentiles · ${real.oddsTo?real.win.split("–")[0]+"–"+real.oddsTo+" (NBM odds stop there)":real.win}`:real.win);
@@ -1707,14 +1714,14 @@ function nbmHeader(c,F,L,title){const {x,y,w,hh}=L;c.fillStyle=WI.white;c.fillRe
   c.fillStyle=WI.navy;c.textAlign="left";c.textBaseline="middle";c.fillText(title,tx,y+hh/2+3);
   if(SG.alert&&!BRANDKIT.alertLogo){c.fillStyle=WI.red;c.fillRect(x,y+hh-10,w,10)}
   return y+hh}
-function nbmStrip(c,x,y,w,h,text){c.fillStyle=WI.navy;c.fillRect(x,y,w,h);const px=Math.round(h*0.5);fnt(c,800,px);const tw=trackedW(c,text,px,0.2);
+function nbmStrip(c,x,y,w,h,text){c.fillStyle=WI.navy;c.fillRect(x,y,w,h);let px=Math.round(h*0.5);fnt(c,800,px);while(trackedW(c,text,px,0.2)>w-40&&px>14){px--;fnt(c,800,px)}const tw=trackedW(c,text,px,0.2);
   c.fillStyle="#ffffff";c.textBaseline="middle";c.textAlign="left";tracked(c,text,x+(w-tw)/2,y+h/2+1,px,0.2)}
 function nbmSource(c,x,y,w,h,text){c.fillStyle=WI.navy;c.fillRect(x,y,w,h);let px=Math.round(h*0.5);fnt(c,600,px);
   while(c.measureText(text).width>w-24&&px>12){px--;fnt(c,600,px)}c.fillStyle="#ffffff";c.textAlign="center";c.textBaseline="middle";c.fillText(text,x+w/2,y+h/2+1);c.textAlign="left"}
 /* map panel: light-blue frame around the title strip, the map and (social sizes only) the source line */
 function nbmPanel(c,x,y,w,h,F,C,withSrc){const b=4;c.fillStyle=WI.hb;c.fillRect(x,y,w,h);
   const ix=x+b,iy=y+b,iw=w-2*b,ih=h-2*b,sh=52,srcH=withSrc?38:0;
-  nbmStrip(c,ix,iy,iw,sh,C.strip);drawNbmMap(c,ix,iy+sh,iw,ih-sh-srcH,F,C);if(withSrc)nbmSource(c,ix,iy+ih-srcH,iw,srcH,C.src)}
+  nbmStrip(c,ix,iy,iw,sh,SG.timing.trim().toUpperCase()||C.strip);drawNbmMap(c,ix,iy+sh,iw,ih-sh-srcH,F,C);if(withSrc)nbmSource(c,ix,iy+ih-srcH,iw,srcH,C.src)}
 function nbmLegend(c,x,y,w,h,C,stacked){c.fillStyle="#ffffff";c.fillRect(x,y,w,h);const sc=C.scale,n=sc.colors.length,pad=24;
   fnt(c,800,24);c.fillStyle=WI.navy;c.textBaseline="top";c.textAlign="left";
   let sx0,sy,sw;
