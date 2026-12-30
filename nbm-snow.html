@@ -387,7 +387,7 @@ function content(){
   const q=SG.v+'"',win=`${stamp(a)} – ${stamp(b)}`.toUpperCase();
   const say=(x,pl)=>isProb?(x<dry?"Very unlikely":x<30?"Low chance":x<60?"Possible":"Likely"):x<dry?"Little or none":x<0.05?"A few flakes":x<1?"A coating":pl;
   return {G,field,at,fmt,dry,isProb,max:mx,win,near,short,scale:isProb?PROB:mx<4?AMT:AMT_BIG,
-    head:isProb?`CHANCE OF ${q} SNOW`:"SNOW FORECAST | NATIONAL MODEL BLEND",
+    head:isProb?`CHANCE OF ${q} SNOW`:"SNOW FORECAST | MODEL BLEND",
     strip:(roll&&!short?`NEXT ${roll} HRS · `:"")+win+(isProb?` · ${q} OR MORE`:" · INCHES"),
     src:`NOAA National Blend of Models · ${runName(D.t0)} run`+(isProb?" · odds from NBM percentiles":""),
     legendKey:isProb?["CHANCE",`${q}+`]:["SNOW","INCHES"],
