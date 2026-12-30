@@ -253,6 +253,9 @@ function drawNbmMap(c,x,y,w,h,F,C){
   const lines=(geom,style,wd)=>{c.beginPath();geom.coordinates.forEach(l=>l.forEach(([lo,la],i)=>{const p=P(lo,la);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])}));c.strokeStyle=style;c.lineWidth=wd;c.lineJoin="round";c.stroke()};
   lines(GEO.counties,"rgba(40,52,70,0.45)",1.4);
   if(GEO.borders){lines(GEO.borders,"rgba(20,30,50,0.55)",5);lines(GEO.borders,"#ffffff",2.6)}
+  /* Connecticut outlined in dark blue, with a thin light edge so it shows on dark ground and water */
+  {const ct=GEO.states.find(s=>s.id==="CT").g;c.beginPath();ct.coordinates.forEach(poly=>poly.forEach(ring=>{ring.forEach(([lo,la],i)=>{const p=P(lo,la);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}));
+    c.lineJoin="round";c.strokeStyle="rgba(255,255,255,0.75)";c.lineWidth=8;c.stroke();c.strokeStyle=WI.navy;c.lineWidth=5;c.stroke()}
   c.restore();
   /* towns: dot, navy name tag, value box centered under it. The highest value gets the navy box. */
   const tv=F.tag==="16x9",nameP=22,valP=32,maxN=tv?12:11,placed=[],m=10;
